@@ -1,4 +1,2 @@
-*
-!01-handong-jari/
-01-handong-jari/*
-!01-handong-jari/index.html
+*.zip
+*.gitignore
