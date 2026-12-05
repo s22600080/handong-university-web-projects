@@ -2,6 +2,17 @@
 
 이 저장소는 한동대학교 관련 웹사이트 및 앱 프로토타입 파일들을 종류별로 정리한 것입니다.
 
+## 🌐 Vercel 배포 사이트
+
+| 카테고리 | 사이트 |
+|------|------|
+| 한동자리 | https://handong-jari.vercel.app |
+| 뽁·뾱 알림 | https://bbok-alarm.vercel.app |
+| 커리큘럼 루틴 | https://curriculum-routine.vercel.app |
+| 기타·모바일 | https://misc-mobile-weeai.vercel.app |
+
+> 각 사이트는 해당 폴더의 `index.html`(최신본)만 배포합니다. 전체 버전 이력은 이 저장소에서 확인하세요.
+
 ## 폴더 구조
 
 | 폴더 | 내용 |
@@ -10,6 +21,8 @@
 | `02-bbok-alarm/` | 뽁·뾱 알림 — 알림 프로토타입, 앱 스파이크, 설계서 |
 | `03-curriculum-routine/` | 커리큘럼 루틴 — 통합 스펙, SQL 스키마, 플래너 HTML |
 | `04-misc-mobile-weeai/` | 기타 · 모바일 · WeeAI — 웹사이트 최종본, 모바일 시안, WeeAI HTML |
+
+**최신화 방법**: 새 파일은 해당 카테고리 폴더(`01`~`04`) 안에 넣고, `index.html`을 최신본으로 갱신합니다.
 
 ---
 
@@ -84,27 +97,11 @@
 
 ---
 
-## GitHub에 올리는 방법
+## 연관 저장소
 
-1. [GitHub](https://github.com)에 로그인 후 **New Repository**를 만듭니다.
-   - 저장소 이름 예: `handong-university-web-projects`
-   - Public 또는 Private 선택
-   - **README, .gitignore, LICENSE는 체크하지 마세요** (이미 파일이 있음)
-2. 로컬 터미널에서 이 폴더로 이동:
-   ```bash
-   cd C:\ai\github-upload
-   ```
-3. 아래 명령어를 순서대로 실행합니다:
-   ```bash
-   git init
-   git add .
-   git commit -m "초기 커밋: 한동대 웹사이트/앱 파일 종류별 정리"
-   git branch -M main
-   git remote add origin https://github.com/사용자이름/저장소이름.git
-   git push -u origin main
-   ```
-4. `사용자이름`과 `저장소이름`은 본인의 GitHub 정보로 바꾸세요.
+- **`s22600080/website-docs`** (비공개) — 문서·시안 아카이브, 카테고리별 정리 (`한동자리/`, `뽁-뾱알림/`, `커리큘럼루틴/`, `기타-WeeAI/` + 각 `archive/`)
+- **`s22600080/bbok-alarm`** (공개) — 뾱알림 Android/웹 실제 프로젝트
 
 ---
 
-> ⚠️ 참고: 이 폴더는 `C:\ai`의 git 저장소와는 별개로, 새로 초기화된 독립 저장소입니다.
+> ⚠️ 참고: 이 폴더는 `C:\ai`의 git 저장소와는 별개의 독립 저장소입니다. 로컬 작업 폴더: `C:\ai\github-upload`
