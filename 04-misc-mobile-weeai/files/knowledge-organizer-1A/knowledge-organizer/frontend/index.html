@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="ko-session-token" content="__SESSION_TOKEN__">
+  <title>Knowledge Organizer</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="rail">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">KO</span>
+        <div>
+          <strong>Knowledge Organizer</strong>
+          <small>1-A · 새 노트 생성 전용</small>
+        </div>
+      </div>
+      <nav id="nav" aria-label="주 메뉴"></nav>
+      <div class="rail-foot">
+        <div id="healthLine" class="muted small">상태 확인 중…</div>
+        <div class="guard-note small">기존 노트는 수정·삭제·이동하지 않습니다.<br>Digital Self 폴더는 읽지도 쓰지도 않습니다.</div>
+      </div>
+    </aside>
+    <main class="stage">
+      <div id="sessionBanner" class="banner banner-danger" hidden></div>
+      <div id="recoveryBanner" class="banner banner-warn" hidden></div>
+      <div id="view" tabindex="-1"></div>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

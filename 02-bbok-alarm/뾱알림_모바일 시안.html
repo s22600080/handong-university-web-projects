@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f6f2">
+  <title>뾱알림 · 모바일 상호작용 시안</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.7/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.577.0"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#f7f6f2',
+            ink: '#30332f',
+            muted: '#686c64',
+            line: '#e4e5dc',
+            olive: '#59654b',
+            sage: '#eaf0e3',
+            brand: '#72568f',
+            lavender: '#eee7f5'
+          },
+          fontFamily: {
+            sans: ['Pretendard Variable', 'Pretendard', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e8e9e2; color: #30332f; }
+    button, input, select { font: inherit; }
+    button, a, input, select { -webkit-tap-highlight-color: transparent; }
+    button { touch-action: manipulation; transition: background-color .18s, color .18s, transform .18s; }
+    button:active:not(:disabled) { transform: scale(.98); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    :is(button,a,input,select):focus-visible { outline: 3px solid #72568f; outline-offset: 3px; }
+    .app-shell { height: 100dvh; min-height: 600px; }
+    .scroll-area { scrollbar-width: thin; scrollbar-color: #d3d4cb transparent; }
+    .character-arrive { animation: character-arrive .55s cubic-bezier(.2,.85,.3,1.15) both; }
+    .sheet-arrive { animation: sheet-arrive .25s ease-out both; }
+    .paper-rule { background-image: repeating-linear-gradient(transparent,transparent 35px,#e8e7df 35px,#e8e7df 36px); }
+    @keyframes character-arrive {
+      from { opacity: 0; transform: translate(90px,30px) rotate(14deg); }
+      to { opacity: 1; transform: translate(0,0) rotate(0); }
+    }
+    @keyframes sheet-arrive {
+      from { opacity: 0; transform: translateY(35px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media (min-width: 640px) {
+      body { padding: 28px 16px; }
+      .app-shell { height: min(860px,calc(100dvh - 56px)); border-radius: 36px; border: 7px solid #fff; box-shadow: 0 16px 65px #34382b14; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+<style data-weeai-img>
+img[data-img-query]:not([src]){visibility:hidden}
+img[data-img-pending]{background:linear-gradient(90deg,rgba(128,128,128,.14) 25%,rgba(128,128,128,.26) 37%,rgba(128,128,128,.14) 63%);background-size:400% 100%;animation:weeai-img-shimmer 1.4s ease infinite}
+img[data-img-fadein]{animation:weeai-img-fade .35s ease-out}
+@keyframes weeai-img-shimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}
+@keyframes weeai-img-fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){img[data-img-pending],img[data-img-fadein]{animation:none}}
+</style>
+<script data-edit-script="true" data-weeai-img>
+(function(){
+  if (window.__weeaiImg) return; window.__weeaiImg = 1;
+  var MAP = {};
+  var BRIDGE = false;
+  var asked = {};
+  function seed(q){ return String(q || 'fallback').toLowerCase().replace(/[^a-z0-9가-힣]+/g, '-').slice(0, 32) || 'fallback'; }
+  function fallback(q, w, h){ return 'https://picsum.photos/seed/' + encodeURIComponent(seed(q)) + '/' + w + '/' + h; }
+  function box(img){
+    // 배치 크기(offset)를 먼저 — 모션 무대는 화면에 맞추려고 통째로 줄여 그려서 화면상 크기(rect)는 실제의 절반쯤이다
+    var r = img.getBoundingClientRect();
+    var w = img.offsetWidth || Math.round(r.width) || 600, h = img.offsetHeight || Math.round(r.height) || Math.round(w * 2 / 3);
+    return { w: Math.min(Math.max(w * 2, 400), 2000), h: Math.min(Math.max(h * 2, 300), 2000) };
+  }
+  var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  // 검색 응답을 기다리는 동안: 투명 임시 이미지 + 반짝임(깨진 아이콘·대체 문구가 보이지 않게)
+  function hold(img){
+    if (img.getAttribute('data-img-pending')) return;
+    img.setAttribute('data-img-pending', '1');
+    if (!img.getAttribute('src')) img.setAttribute('src', BLANK);
+  }
+  // 진짜 사진이 다 받아지면 반짝임을 끄고 살짝 나타나게 한다
+  function settle(img){
+    img.removeAttribute('data-img-pending');
+    img.setAttribute('data-img-fadein', '1');
+  }
+  function apply(img, hit){
+    if (!hit || !hit.url) return;
+    hold(img);
+    img.addEventListener('load', function onLoad(){ if (img.getAttribute('src') === BLANK) return; img.removeEventListener('load', onLoad); settle(img); });
+    img.setAttribute('src', hit.url);
+    img.setAttribute('data-img-resolved', '1');
+    if (hit.author && !img.getAttribute('title')) img.setAttribute('title', 'Photo: ' + hit.author + (hit.provider ? ' / ' + hit.provider : ''));
+    if (hit.link) img.setAttribute('data-img-credit', hit.link);
+  }
+  function scan(){
+    var imgs = document.querySelectorAll('img[data-img-query]:not([data-img-resolved])');
+    var ask = [];
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      var q = (img.getAttribute('data-img-query') || '').trim();
+      if (!q) continue;
+      if (MAP[q]) { apply(img, MAP[q]); continue; }
+      hold(img);
+      var b = box(img);
+      if (!BRIDGE) { apply(img, { url: fallback(q, b.w, b.h) }); continue; }
+      if (!asked[q]) { asked[q] = 1; ask.push({ q: q, w: b.w, h: b.h }); }
+    }
+    if (ask.length) parent.postMessage({ type: 'weeai-img-query', items: ask }, '*');
+  }
+  var timer = null;
+  function later(){ if (timer) return; timer = setTimeout(function(){ timer = null; scan(); }, 60); }
+  window.addEventListener('message', function(e){
+    var d = e.data;
+    if (!d || d.type !== 'weeai-img-result' || !d.map) return;
+    for (var k in d.map) MAP[k] = d.map[k];
+    scan();
+  });
+  document.addEventListener('error', function(e){
+    var el = e.target;
+    if (!el || el.tagName !== 'IMG' || el.getAttribute('data-img-fallback')) return;
+    el.setAttribute('data-img-fallback', '1');
+    el.removeAttribute('data-img-pending');
+    var b = box(el);
+    el.setAttribute('src', fallback(el.getAttribute('data-img-query') || el.getAttribute('alt') || el.getAttribute('src'), b.w, b.h));
+  }, true);
+  function start(){
+    scan();
+    new MutationObserver(later).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-img-query'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+</head>
+<body class="font-sans antialiased">
+  <div id="root"></div>
+  <noscript>모바일 상호작용 시안을 보려면 JavaScript를 허용해 주세요.</noscript>
+
+  <script type="text/babel">
+    // Lucide 아이콘 컴포넌트 헬퍼
+    const createLucideIcon = (iconName) => {
+      return ({ className = '', size = 24, strokeWidth = 2, ...props }) => {
+        const ref = React.useRef(null);
+        React.useEffect(() => {
+          if (ref.current && typeof lucide !== 'undefined' && lucide[iconName]) {
+            ref.current.innerHTML = '';
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            const iconNode = lucide.createElement(lucide[iconName]);
+            svg.innerHTML = iconNode.innerHTML;
+            Array.from(iconNode.attributes).forEach(attr => {
+              svg.setAttribute(attr.name, attr.value);
+            });
+            if (className) svg.setAttribute('class', className);
+            svg.setAttribute('width', size);
+            svg.setAttribute('height', size);
+            svg.setAttribute('stroke-width', strokeWidth);
+            ref.current.appendChild(svg);
+          }
+        }, [className, size, strokeWidth]);
+        return React.createElement('span', {
+          ref,
+          style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
+          ...props
+        });
+      };
+    };
+    const Bell = createLucideIcon('Bell');
+    const Layers = createLucideIcon('Layers');
+    const Folder = createLucideIcon('Folder');
+    const Sparkles = createLucideIcon('Sparkles');
+    const Settings = createLucideIcon('Settings');
+    const X = createLucideIcon('X');
+    const Plus = createLucideIcon('Plus');
+    const ChevronRight = createLucideIcon('ChevronRight');
+    const ArrowRight = createLucideIcon('ArrowRight');
+    const Check = createLucideIcon('Check');
+    const CheckCircle = createLucideIcon('CheckCircle');
+    const Clock = createLucideIcon('Clock');
+    const Lock = createLucideIcon('Lock');
+    const File = createLucideIcon('File');
+    const MessageSquare = createLucideIcon('MessageSquare');
+    const Info = createLucideIcon('Info');
+    const Eye = createLucideIcon('Eye');
+    const EyeOff = createLucideIcon('EyeOff');
+    const Send = createLucideIcon('Send');
+    const Sun = createLucideIcon('Sun');
+    const Heart = createLucideIcon('Heart');
+
+    
+
+    const { useState, useEffect, useRef } = React;
+    const numberFormat = new Intl.NumberFormat('ko-KR');
+    const timeFormat = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+    const palettes = {
+      purple: { label: '라일락', body: '#c2a9e1', edge: '#80649f', light: '#e9dcf5', cheek: '#d887a3' },
+      green: { label: '세이지', body: '#b7c8a1', edge: '#6c8055', light: '#e3ebd7', cheek: '#c88c82' },
+      peach: { label: '살구', body: '#e9bd9f', edge: '#a77558', light: '#f8e3d2', cheek: '#d78581' }
+    };
+
+    function Mascot({ color = 'purple', expression = 'happy', className = '' }) {
+      const p = palettes[color];
+      return (
+        <svg viewBox="0 0 220 230" className={className} fill="none" aria-hidden="true">
+          <ellipse cx="112" cy="216" rx="62" ry="8" fill="#51435e" opacity=".09"/>
+          <path d="M71 74C52 59 47 24 64 20C79 16 91 49 96 57M128 57C137 35 157 20 168 31C181 46 161 71 156 77"
+            fill={p.body} stroke={p.edge} strokeWidth="3.5" strokeLinejoin="round"/>
+          <path d="M66 34C67 43 73 52 78 56M160 43L147 59" stroke={p.light} strokeWidth="8" strokeLinecap="round"/>
+          <path d="M58 112C37 104 22 113 28 127C32 136 45 139 56 137" fill={p.body} stroke={p.edge} strokeWidth="3.5"/>
+          <path d="M163 110C180 92 193 95 194 107C195 118 181 132 170 135" fill={p.body} stroke={p.edge} strokeWidth="3.5"/>
+          <path d="M52 113C52 76 75 56 111 56C148 56 173 80 174 119L179 163C182 190 160 208 133 207H86C57 207 39 190 44 165L52 113Z"
+            fill={p.body} stroke={p.edge} strokeWidth="3.5" strokeLinejoin="round"/>
+          <path d="M64 110C65 88 80 74 99 71" stroke="white" strokeOpacity=".48" strokeWidth="6" strokeLinecap="round"/>
+          <ellipse cx="111" cy="164" rx="38" ry="31" fill={p.light}/>
+          <path d="M75 200L68 211C64 218 86 220 92 208M133 208C139 219 161 218 157 211L151 201" fill={p.body} stroke={p.edge} strokeWidth="3.5" strokeLinecap="round"/>
+          {expression === 'sleepy' ? (
+            <g stroke="#473a51" strokeWidth="3.5" strokeLinecap="round">
+              <path d="M77 111Q84 117 91 111M132 111Q139 117 146 111"/>
+              <path d="M106 128Q112 132 117 128"/>
+            </g>
+          ) : expression === 'surprised' ? (
+            <g fill="#473a51">
+              <ellipse cx="84" cy="109" rx="4.5" ry="7"/>
+              <ellipse cx="139" cy="109" rx="4.5" ry="7"/>
+              <ellipse cx="112" cy="128" rx="5" ry="7"/>
+            </g>
+          ) : (
+            <g stroke="#473a51" strokeWidth="3.5" strokeLinecap="round">
+              <path d="M78 110Q84 101 90 110M133 110Q139 101 145 110"/>
+              <path d="M102 124Q112 137 122 124"/>
+            </g>
+          )}
+          <ellipse cx="72" cy="123" rx="10" ry="5" fill={p.cheek} opacity=".58"/>
+          <ellipse cx="151" cy="123" rx="10" ry="5" fill={p.cheek} opacity=".58"/>
+          <path d="M105 158L111 151L117 158L111 167Z" fill={p.edge} opacity=".6"/>
+          <path d="M181 62V48M174 55H188" stroke={p.edge} strokeWidth="3" strokeLinecap="round"/>
+          <circle cx="35" cy="79" r="3.5" fill={p.body}/>
+        </svg>
+      );
+    }
+
+    function Sheet({ title, onClose, children }) {
+      const ref = useRef(null);
+      const closeRef = useRef(onClose);
+      closeRef.current = onClose;
+      useEffect(() => {
+        const previous = document.activeElement;
+        const overflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        (ref.current.querySelector('input,select,button') || ref.current).focus();
+        const handleKey = e => {
+          if (e.key === 'Escape') closeRef.current();
+          if (e.key !== 'Tab') return;
+          const elements = ref.current.querySelectorAll('button:not(:disabled),input,select,a[href],[tabindex="0"]');
+          const first = elements[0], last = elements[elements.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        };
+        window.addEventListener('keydown', handleKey);
+        return () => {
+          document.body.style.overflow = overflow;
+          window.removeEventListener('keydown', handleKey);
+          if (previous?.isConnected) previous.focus();
+        };
+      }, []);
+      return (
+        <div className="absolute inset-0 z-40 flex items-end bg-ink/35 p-2" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+          <section ref={ref} role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabIndex="-1"
+            className="sheet-arrive max-h-[92%] w-full overflow-y-auto rounded-[26px] bg-paper px-5 pb-6 pt-3 shadow-xl">
+            <div className="mx-auto mb-4 h-1 w-9 rounded-full bg-[#d2d3c9]" aria-hidden="true"/>
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 id="sheet-title" className="text-xl font-bold tracking-tight">{title}</h2>
+              <button type="button" onClick={onClose} aria-label="창 닫기" className="rounded-full bg-white p-2.5 hover:bg-lavender"><X className="h-5 w-5" aria-hidden="true"/></button>
+            </div>
+            {children}
+          </section>
+        </div>
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState('experience');
+      const [scene, setScene] = useState('memo');
+      const [sheet, setSheet] = useState(null);
+      const [permissions, setPermissions] = useState({ notification: true, overlay: true });
+      const [notices, setNotices] = useState([]);
+      const [visible, setVisible] = useState(false);
+      const [color, setColor] = useState('purple');
+      const [expression, setExpression] = useState('happy');
+      const [filter, setFilter] = useState('all');
+      const [touches, setTouches] = useState(0);
+      const [toast, setToast] = useState('');
+      const [reason, setReason] = useState('swipe');
+      const sequence = useRef(0);
+
+      const unread = notices.filter(n => n.status === 'unread').length;
+      const current = notices.find(n => n.status === 'unread' || n.status === 'waiting');
+      const displayed = notices.filter(n => filter === 'all' || n.status === filter);
+      const statusLabels = { unread: '미확인', read: '열람됨', waiting: '처리 대기', done: '완료' };
+      const overlayShown = tab === 'experience' && visible && current && permissions.overlay && scene !== 'security';
+
+      useEffect(() => {
+        if (!toast) return;
+        const id = setTimeout(() => setToast(''), 3500);
+        return () => clearTimeout(id);
+      }, [toast]);
+
+      function receive() {
+        if (!permissions.notification) { setSheet('settings'); setToast('알림 접근의 모의 허용 상태를 먼저 켜 주세요.'); return; }
+        const examples = [
+          { app: '모의 메시지', sender: '이서연 · 주말 모임', body: '토요일 오후 2시에 동네 책방 앞에서 만나자. 소개하고 싶은 장소도 골라뒀어!' },
+          { app: '모의 캘린더', sender: '독서 모임 준비', body: '함께 읽을 책 한 권과 이야기할 문장을 준비해 주세요.' },
+          { app: '모의 메시지', sender: '김민준', body: '지난번에 추천한 책 다 읽었어. 다음에 만나면 이야기하자.' }
+        ];
+        const item = examples[sequence.current % examples.length];
+        setNotices(prev => [{ ...item, id: ++sequence.current, time: Date.now(), status: 'unread', original: true, removal: '' }, ...prev]);
+        setVisible(true);
+        if (scene === 'security') setToast('보안 앱 장면에서는 캐릭터를 숨기고 인박스에 보관해요.');
+        else if (!permissions.overlay) setToast('표시 허용 가정이 꺼져 있어 인박스에만 보관했어요.');
+      }
+
+      function update(id, status) {
+        setNotices(prev => prev.map(n => n.id === id ? { ...n, status } : n));
+        if (status === 'waiting' || status === 'done') {
+          setVisible(false);
+          setToast(status === 'done' ? '명시적으로 완료했어요. 원본 알림은 그대로예요.' : '처리 대기로 보관했어요. 자동 재알림 시간은 미정이에요.');
+        }
+      }
+
+      function openNotifications() {
+        setSheet('notifications');
+        if (current?.status === 'unread') update(current.id, 'read');
+      }
+
+      function removeOriginal() {
+        const target = notices.find(n => n.original);
+        if (!target) return;
+        const labels = { tap: '탭해서 열기', swipe: '개별 삭제', all: '전체 삭제', app: '원본 앱에서 취소', unknown: '사유 불명' };
+        setNotices(prev => prev.map(n => n.id === target.id ? { ...n, original: false, removal: labels[reason] } : n));
+        setToast('원본 제거 상태만 바꿨어요. 열람·완료로 처리하지 않습니다.');
+      }
+
+      function renderNotice(n) {
+        return (
+          <article key={n.id} className="rounded-2xl border border-line bg-white p-4">
+            <div className="flex items-center gap-2 text-xs text-muted">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sage text-olive"><Bell className="h-3.5 w-3.5" aria-hidden="true"/></span>
+              <span>{n.app}</span>
+              <time className="ml-auto tabular-nums" dateTime={new Date(n.time).toISOString()}>{timeFormat.format(n.time)}</time>
+            </div>
+            <h3 className="mt-3 text-base font-semibold">{n.sender}</h3>
+            <p className="mt-2 break-keep text-sm leading-6 text-muted">{n.body}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span className={`rounded-md px-2 py-1 ${n.status === 'done' ? 'bg-sage text-olive' : 'bg-lavender text-brand'}`}>{statusLabels[n.status]}</span>
+              <span className="text-muted">원본 {n.original ? '유지 중' : '제거됨'}</span>
+            </div>
+            {n.removal && <p className="mt-2 text-xs leading-5 text-muted">제거 사유 가정: {n.removal} · 확인 여부는 별도 판단</p>}
+            {n.status !== 'done' && <div className="mt-4 grid grid-cols-2 gap-2 border-t border-line pt-3">
+              <button type="button" onClick={() => update(n.id, 'waiting')} disabled={n.status === 'waiting'} className="flex items-center justify-center gap-1.5 rounded-xl bg-paper px-2 py-3 text-sm font-medium hover:bg-sage"><Clock className="h-4 w-4" aria-hidden="true"/>나중에 보기</button>
+              <button type="button" onClick={() => update(n.id, 'done')} className="flex items-center justify-center gap-1.5 rounded-xl bg-ink px-2 py-3 text-sm font-medium text-white hover:bg-olive"><Check className="h-4 w-4" aria-hidden="true"/>완료</button>
+            </div>}
+          </article>
+        );
+      }
+
+      return (
+        <div className="app-shell relative mx-auto flex w-full max-w-[430px] flex-col overflow-hidden bg-paper">
+          <header className="z-10 shrink-0 border-b border-line bg-paper px-5 pb-4 pt-[max(20px,env(safe-area-inset-top))]">
+            <div className="flex items-center justify-between">
+              <a href="#main" onClick={() => setTab('experience')} className="flex items-center gap-2 text-[23px] font-extrabold tracking-[-.06em]" aria-label="뾱알림 체험 화면으로 이동">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-lavender text-brand"><Bell className="h-[18px] w-[18px]" aria-hidden="true"/></span>
+                뾱알림<span className="-ml-1 text-brand">.</span>
+              </a>
+              <div className="flex gap-1">
+                <button type="button" onClick={() => setSheet('about')} aria-label="시안 안내" className="rounded-full p-2.5 text-muted hover:bg-sage"><Info className="h-5 w-5" aria-hidden="true"/></button>
+                <button type="button" onClick={() => setSheet('settings')} aria-label="모의 실행 설정" className="rounded-full p-2.5 text-muted hover:bg-sage"><Settings className="h-5 w-5" aria-hidden="true"/></button>
+              </div>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-muted">놓친 알림을, 다시 만나는 순간.</span>
+              <span className="rounded-full border border-[#ded4e9] bg-lavender px-2 py-1 font-semibold text-brand">모바일 시안</span>
+            </div>
+          </header>
+
+          <main id="main" className="scroll-area relative flex min-h-0 flex-1 flex-col overflow-y-auto">
+            {tab === 'experience' && <>
+              <div className="shrink-0 px-5 pb-4 pt-5">
+                <div className="flex items-center justify-between">
+                  <h1 className="text-xl font-bold tracking-tight">다른 앱을 쓰고 있다면</h1>
+                  <span className="text-xs text-muted">웹 모의 장면</span>
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-[#eaece3] p-1" role="group" aria-label="사용 장면 선택">
+                  {[['memo','메모',File],['chat','대화',MessageSquare],['security','보안 앱',Lock]].map(([id,label,Icon]) => (
+                    <button key={id} type="button" aria-pressed={scene === id} onClick={() => setScene(id)}
+                      className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-semibold ${scene === id ? 'bg-white text-ink shadow-sm' : 'text-muted hover:bg-white/60'}`}>
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true"/>{label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <section aria-label="다른 앱 사용 장면" className="relative mx-4 flex min-h-[340px] flex-1 flex-col overflow-hidden rounded-[22px] border border-[#ddded4] bg-[#fffef9]">
+                <div className="flex items-center justify-between border-b border-line px-5 py-3 text-xs text-muted">
+                  <span className="flex items-center gap-2">
+                    {scene === 'memo' ? <File className="h-3.5 w-3.5" aria-hidden="true"/> : scene === 'chat' ? <MessageSquare className="h-3.5 w-3.5" aria-hidden="true"/> : <Lock className="h-3.5 w-3.5" aria-hidden="true"/>}
+                    {scene === 'memo' ? '나의 작은 메모' : scene === 'chat' ? '책방 친구들' : '금융·보안 앱 장면'}
+                  </span>
+                  <span className="rounded bg-paper px-1.5 py-1 text-[10px]">모의 앱</span>
+                </div>
+
+                {scene === 'memo' && <div className="px-6 py-6">
+                  <p className="text-[11px] font-medium tracking-wide text-olive">일상 수집 · 주말 기록</p>
+                  <h2 className="mt-3 text-[25px] font-bold leading-[1.35] tracking-tight">천천히 보내는<br/>토요일을 위해.</h2>
+                  <div className="paper-rule mt-5 text-sm leading-9 text-muted">
+                    <p>읽다 만 책 마저 읽기</p>
+                    <p>골목 끝 새로 생긴 책방 가기</p>
+                    <p>친구에게 좋아하는 문장 건네기</p>
+                  </div>
+                  <button type="button" onClick={() => { setTouches(t => t + 1); setToast('아래쪽 모의 앱이 터치를 받았어요. Android 터치 통과 검증은 아닙니다.'); }}
+                    className="mt-5 flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-xs font-medium text-olive hover:bg-sage">
+                    <Plus className="h-4 w-4" aria-hidden="true"/>할 일 추가
+                    {touches > 0 && <span className="tabular-nums">· {numberFormat.format(touches)}회</span>}
+                  </button>
+                </div>}
+
+                {scene === 'chat' && <div className="space-y-4 px-5 py-6">
+                  <p className="text-center text-[11px] text-muted">토요일 모임을 준비하는 대화</p>
+                  <div className="flex items-start gap-2">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e5e9dc] text-xs font-semibold text-olive">서</span>
+                    <div><p className="mb-1 text-[11px] text-muted">이서연</p><p className="max-w-[230px] rounded-2xl rounded-tl-sm bg-[#efefe7] px-4 py-3 text-sm leading-6">이번에는 각자 좋아하는 책 한 권씩 가져오는 거 어때?</p></div>
+                  </div>
+                  <p className="ml-auto w-fit max-w-[230px] rounded-2xl rounded-tr-sm bg-lavender px-4 py-3 text-sm leading-6 text-[#614c77]">좋아! 나도 소개하고 싶은 책이 있어.</p>
+                  <button type="button" onClick={() => { setTouches(t => t + 1); setToast('모의 대화에 반응을 남겼어요.'); }} className="ml-10 flex items-center gap-2 rounded-full border border-line px-3 py-2 text-xs text-muted hover:bg-sage"><Heart className="h-3.5 w-3.5" aria-hidden="true"/>공감 남기기</button>
+                </div>}
+
+                {scene === 'security' && <div className="flex flex-1 flex-col items-center justify-center px-7 py-8 text-center">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-sage text-olive"><Lock className="h-6 w-6" aria-hidden="true"/></span>
+                  <h2 className="mt-5 text-xl font-bold">여기서는 조용히 기다려요</h2>
+                  <p className="mt-3 break-keep text-sm leading-6 text-muted">금융·보안 앱 사용 중에는<br/>캐릭터를 띄우지 않고 인박스에 보관합니다.</p>
+                  <p className="mt-5 rounded-xl bg-paper p-3 text-xs leading-5 text-muted">설계 정책을 보여 주는 장면입니다.<br/>실제 앱 감지·차단·충돌 검증은 아닙니다.</p>
+                </div>}
+
+                {overlayShown && <div className="pointer-events-none absolute inset-0">
+                  <div className="character-arrive pointer-events-auto absolute bottom-3 right-2 w-[186px]">
+                    <div className="relative mr-2 rounded-2xl rounded-br-sm border border-[#ded1e8] bg-white px-3.5 py-3 shadow-[0_5px_18px_#59456512]">
+                      <button type="button" onClick={openNotifications} className="w-full rounded pr-4 text-left hover:text-brand">
+                        <span className="block text-[11px] font-semibold text-brand">{current.app} · {numberFormat.format(notices.filter(n => n.status !== 'done').length)}건</span>
+                        <span className="mt-1 block text-sm font-semibold">잠깐, 알림이 있어요</span>
+                        <span className="mt-1 block text-[10px] text-muted">눌러서 한곳에서 확인하기</span>
+                      </button>
+                      <button type="button" aria-label="알림을 유지하고 캐릭터만 숨기기" onClick={() => { setVisible(false); setToast('캐릭터만 숨겼어요. 알림은 인박스에 남아 있어요.'); }} className="absolute right-0.5 top-0.5 rounded-full p-2 text-muted hover:bg-lavender"><X className="h-3.5 w-3.5" aria-hidden="true"/></button>
+                    </div>
+                    <button type="button" aria-label="캐릭터를 눌러 통합 알림창 열기" onClick={openNotifications} className="ml-auto block w-[139px] rounded-2xl transition-transform hover:-translate-y-1">
+                      <Mascot color={color} expression={expression} className="h-auto w-full"/>
+                    </button>
+                  </div>
+                </div>}
+              </section>
+
+              <div className="shrink-0 px-5 pb-4 pt-4">
+                <button type="button" onClick={receive} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink py-3.5 text-sm font-semibold text-white hover:bg-olive">
+                  <Bell className="h-4 w-4" aria-hidden="true"/>{notices.length ? '모의 알림 하나 더 보내기' : '모의 알림 보내보기'}
+                  <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true"/>
+                </button>
+                <p className="mt-2.5 text-center text-[10px] leading-4 text-muted">실제 알림 수집·다른 앱 위 표시는 하지 않습니다.</p>
+              </div>
+            </>}
+
+            {tab === 'inbox' && <div className="px-5 py-6">
+              <div className="flex items-start justify-between">
+                <div><p className="text-xs font-semibold text-olive">캐릭터가 사라져도, 여기 그대로</p><h1 className="mt-2 text-[27px] font-bold tracking-tight">나의 인박스</h1></div>
+                <span className="mt-6 text-sm tabular-nums text-muted">{numberFormat.format(notices.length)}건</span>
+              </div>
+              <label htmlFor="inbox-filter" className="mb-2 mt-6 block text-xs font-medium text-muted">알림 상태</label>
+              <select id="inbox-filter" value={filter} onChange={e => setFilter(e.target.value)} className="w-full rounded-xl border border-line bg-white px-3 py-3 text-sm">
+                <option value="all">전체 알림</option>
+                {Object.entries(statusLabels).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+              <div className="mt-4 space-y-3">
+                {displayed.length ? displayed.map(renderNotice) : <div className="rounded-2xl border border-dashed border-[#d4d6c9] px-5 py-12 text-center">
+                  <Folder className="mx-auto h-8 w-8 text-olive" aria-hidden="true"/>
+                  <h2 className="mt-4 text-base font-semibold">{notices.length ? '이 상태의 알림은 없어요' : '아직 도착한 알림이 없어요'}</h2>
+                  <p className="mt-2 text-sm leading-6 text-muted">{notices.length ? '다른 상태를 선택해 확인해 보세요.' : '체험 화면에서 모의 알림을 보내 보세요.'}</p>
+                  {!notices.length && <button type="button" onClick={() => setTab('experience')} className="mt-5 rounded-xl bg-sage px-4 py-3 text-sm font-semibold text-olive hover:bg-[#dce5d1]">체험하러 가기</button>}
+                </div>}
+              </div>
+              <p className="mt-5 text-xs leading-5 text-muted">알림 열람과 완료는 다릅니다. 완료는 버튼을 눌렀을 때만 바뀝니다. 새로고침하면 시안의 기록이 초기화됩니다.</p>
+            </div>}
+
+            {tab === 'character' && <div className="px-5 py-6">
+              <p className="text-xs font-semibold text-brand">작은 존재감, 다정한 재알림</p>
+              <h1 className="mt-2 text-[27px] font-bold tracking-tight">나에게 맞는 뾱</h1>
+              <p className="mt-2 break-keep text-sm leading-6 text-muted">둥근 귀와 작은 반짝임을 가진 캐릭터.<br/>알림이 필요할 때만 살짝 찾아와요.</p>
+              <div className="relative mt-5 flex h-[255px] items-center justify-center overflow-hidden rounded-[28px] bg-lavender">
+                <div className="absolute h-44 w-44 rounded-full bg-white/45" aria-hidden="true"/>
+                <Mascot color={color} expression={expression} className="relative h-[230px] w-[220px]"/>
+                <span className="absolute bottom-3 right-4 text-[10px] font-medium text-brand">캐릭터 디자인 제안 01</span>
+              </div>
+              <section className="mt-6" aria-labelledby="color-title">
+                <h2 id="color-title" className="text-sm font-semibold">어떤 색이 좋으세요?</h2>
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {Object.entries(palettes).map(([id,p]) => <button key={id} type="button" aria-pressed={color === id} onClick={() => setColor(id)}
+                    className={`flex items-center justify-center gap-2 rounded-xl border py-3 text-xs font-medium ${color === id ? 'border-brand bg-white text-brand' : 'border-line hover:bg-white'}`}>
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full border border-black/10" style={{backgroundColor:p.body}}>{color === id && <Check className="h-3 w-3 text-ink" aria-hidden="true"/>}</span>{p.label}
+                  </button>)}
+                </div>
+              </section>
+              <section className="mt-6" aria-labelledby="expression-title">
+                <h2 id="expression-title" className="text-sm font-semibold">표정 미리보기</h2>
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {[['happy','반가워요'],['surprised','어, 알림!'],['sleepy','쉬는 중']].map(([id,label]) => <button key={id} type="button" aria-pressed={expression === id} onClick={() => setExpression(id)} className={`rounded-xl border px-2 py-3 text-xs font-medium ${expression === id ? 'border-brand bg-lavender text-brand' : 'border-line bg-white hover:bg-sage'}`}>{label}</button>)}
+                </div>
+              </section>
+              <div className="mt-6 flex items-start gap-2 rounded-xl bg-[#eeefe7] p-3.5 text-xs leading-5 text-muted">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/>
+                <p>이 페이지용으로 제작한 벡터 캐릭터 시안입니다. 색상·표정 선택은 고정 디자인의 미리보기이며, AI 생성 기능이나 확정된 제품 개인화 기능이 아닙니다.</p>
+              </div>
+              <button type="button" onClick={() => { setTab('experience'); setToast('선택한 모습으로 등장 장면을 확인해 보세요.'); }} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-ink py-3.5 text-sm font-semibold text-white hover:bg-olive">이 모습으로 체험하기<ArrowRight className="h-4 w-4" aria-hidden="true"/></button>
+            </div>}
+          </main>
+
+          <nav aria-label="주요 메뉴" className="z-10 grid shrink-0 grid-cols-3 border-t border-line bg-[#fcfcf9] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-2">
+            {[['experience','체험',Layers],['inbox','인박스',Folder],['character','캐릭터',Sparkles]].map(([id,label,Icon]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-medium ${tab === id ? 'text-brand' : 'text-muted hover:bg-sage'}`}>
+              <span className={`relative rounded-xl px-5 py-1 ${tab === id ? 'bg-lavender' : ''}`}><Icon className="h-5 w-5" aria-hidden="true"/>{id === 'inbox' && unread > 0 && <span className="absolute right-3 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[9px] tabular-nums text-white">{numberFormat.format(unread)}</span>}</span>{label}
+            </button>)}
+          </nav>
+
+          {sheet && <Sheet title={sheet === 'about' ? '이 시안에 대해' : sheet === 'settings' ? '모의 실행 설정' : '도착한 알림'} onClose={() => setSheet(null)}>
+            {sheet === 'about' && <div className="space-y-4 text-sm leading-6">
+              <div className="rounded-2xl bg-lavender p-4 text-[#604879]"><strong>Android 앱이 아닌 모바일 웹 시안입니다.</strong><p className="mt-2">다른 앱 사용 → 캐릭터 등장 → 알림창 → 인박스로 이어지는 화면과 상호작용을 확인합니다.</p></div>
+              <h3 className="font-semibold">설계서에서 지킨 원칙</h3>
+              <ul className="space-y-2 text-muted">
+                <li>• 원본 알림을 유지하는 보강형 구조</li>
+                <li>• 하나의 캐릭터가 여러 알림을 대표</li>
+                <li>• 말풍선에는 앱·건수만 표시</li>
+                <li>• 캐릭터 숨김·열람·완료·원본 제거 분리</li>
+                <li>• 보안 앱 장면에서는 오버레이 보류</li>
+              </ul>
+              <div className="border-t border-line pt-4 text-xs leading-6 text-muted">
+                <p>개인화는 디자인 비교용 제안입니다. 첫 Android 실험의 확정 범위에 포함하지 않습니다.</p>
+                <p className="mt-2">첫 실기기 검증 범위: S1 · S4 · S2 · S5. 네 항목 모두 우선순위 1이며 이 웹에서 검증되지 않습니다.</p>
+                <p className="mt-2">실제 권한, 알림 리스너, 장기 생존, 시스템 터치 통과, 금융 앱 충돌은 별도 Android 앱과 실기기가 필요합니다.</p>
+                <p className="mt-3">기준: 제공된 뾱알림 통합 설계서 v0.7 및 첫 통합 실험 시안</p>
+              </div>
+            </div>}
+
+            {sheet === 'settings' && <div>
+              <p className="mb-4 rounded-xl bg-lavender p-3 text-xs leading-5 text-brand">아래 스위치는 브라우저의 가정 상태만 바꿉니다. 실제 시스템 권한을 요청하지 않습니다.</p>
+              {[['notification','알림 접근','모의 알림을 받을 수 있는 상태'],['overlay','다른 앱 위에 표시','체험 장면 안에 캐릭터 표시']].map(([id,title,desc]) => <div key={id} className="flex items-center justify-between gap-4 border-b border-line py-4">
+                <div><h3 className="text-sm font-semibold">{title}</h3><p className="mt-1 text-xs text-muted">{desc}</p></div>
+                <button type="button" role="switch" aria-checked={permissions[id]} aria-label={`${title} 모의 허용`}
+                  onClick={() => setPermissions(p => ({...p,[id]:!p[id]}))}
+                  className={`h-7 w-12 shrink-0 rounded-full p-1 ${permissions[id] ? 'bg-olive' : 'bg-[#bec2b5]'}`}>
+                  <span className={`block h-5 w-5 rounded-full bg-white transition-transform ${permissions[id] ? 'translate-x-5' : ''}`}/>
+                </button>
+              </div>)}
+              <section className="mt-5">
+                <h3 className="text-sm font-semibold">원본 알림 상태 비교</h3>
+                <p className="mt-2 text-xs leading-5 text-muted">가장 최근의 원본 유지 알림에 적용합니다. 제거 사유별 자동 처리 정책은 실기기 검증 전이므로 적용하지 않습니다.</p>
+                <label htmlFor="reason" className="mb-2 mt-4 block text-xs font-medium">제거 사유 가정</label>
+                <select id="reason" value={reason} onChange={e => setReason(e.target.value)} className="w-full rounded-xl border border-line bg-white px-3 py-3 text-sm">
+                  <option value="swipe">사용자가 개별 삭제</option>
+                  <option value="tap">사용자가 탭해서 열기</option>
+                  <option value="all">알림 센터 전체 삭제</option>
+                  <option value="app">원본 앱에서 취소</option>
+                  <option value="unknown">사유 불명</option>
+                </select>
+                <button type="button" onClick={removeOriginal} disabled={!notices.some(n => n.original)} className="mt-3 w-full rounded-xl border border-line bg-white py-3 text-sm font-medium hover:bg-sage">원본 제거만 모의 적용</button>
+              </section>
+              <p className="mt-5 text-xs leading-5 text-muted">설계서의 보류 시간·백오프·스누즈 간격은 미정입니다. 이 시안에서는 자동 타이머를 임의로 적용하지 않습니다.</p>
+            </div>}
+
+            {sheet === 'notifications' && <div>
+              <p className="mb-4 text-xs leading-5 text-muted">열어 본 것과 할 일을 끝낸 것은 달라요.<br/>원본 알림은 그대로 유지됩니다.</p>
+              <div className="space-y-3">{notices.filter(n => n.status !== 'done').map(renderNotice)}</div>
+              {!notices.some(n => n.status !== 'done') && <div className="py-8 text-center"><CheckCircle className="mx-auto h-8 w-8 text-olive" aria-hidden="true"/><p className="mt-3 text-sm font-semibold">남아 있는 알림이 없어요</p><p className="mt-2 text-xs text-muted">완료한 항목은 인박스에서 볼 수 있어요.</p></div>}
+              <button type="button" onClick={() => { setVisible(false); setSheet(null); setTab('inbox'); }} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-line py-3 text-sm font-semibold hover:bg-sage">인박스에서 모두 보기<ChevronRight className="h-4 w-4" aria-hidden="true"/></button>
+              <p className="mt-3 text-center text-[10px] text-muted">표시된 메시지는 시연을 위한 가상 데이터입니다.</p>
+            </div>}
+          </Sheet>}
+
+          <div role="status" aria-live="polite" aria-atomic="true" className={`pointer-events-none absolute bottom-24 left-4 right-4 z-50 rounded-2xl bg-ink px-4 py-3 text-center text-xs leading-5 text-white shadow-lg transition-opacity ${toast ? 'opacity-100' : 'opacity-0'}`}>{toast}</div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

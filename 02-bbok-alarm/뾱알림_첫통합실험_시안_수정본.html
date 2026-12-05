@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f6f2">
+  <title>뾱알림 · 첫 통합 실험</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.7/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.577.0"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#f7f6f2',
+            ink: '#30332f',
+            muted: '#6b7066',
+            line: '#e5e6dd',
+            olive: '#626c51',
+            sage: '#edf0e6',
+            brand: '#725b96',
+            lavender: '#f0ebf6',
+            cream: '#f2eee3'
+          },
+          fontFamily: {
+            sans: ['Pretendard Variable', 'Pretendard', 'system-ui', 'sans-serif']
+          },
+          boxShadow: {
+            card: '0 3px 16px rgba(45,49,36,.025)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+    body { margin: 0; background: #f7f6f2; color: #30332f; }
+    button, input, select, textarea { font: inherit; }
+    button { touch-action: manipulation; }
+    button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+    :is(button, a, input, select, textarea):focus-visible {
+      outline: 3px solid #80639f;
+      outline-offset: 3px;
+    }
+    button { transition: background-color .15s, color .15s, transform .15s; }
+    button:active:not(:disabled) { transform: scale(.98); }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    .section-anchor { scroll-margin-top: 24px; }
+    .overlay-enter { animation: arrive .45s ease-out both; }
+    @keyframes arrive {
+      from { transform: translateX(110%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .dot-grid {
+      background-image: radial-gradient(#d9dbd2 .8px, transparent .8px);
+      background-size: 18px 18px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+<style data-weeai-img>
+img[data-img-query]:not([src]){visibility:hidden}
+img[data-img-pending]{background:linear-gradient(90deg,rgba(128,128,128,.14) 25%,rgba(128,128,128,.26) 37%,rgba(128,128,128,.14) 63%);background-size:400% 100%;animation:weeai-img-shimmer 1.4s ease infinite}
+img[data-img-fadein]{animation:weeai-img-fade .35s ease-out}
+@keyframes weeai-img-shimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}
+@keyframes weeai-img-fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){img[data-img-pending],img[data-img-fadein]{animation:none}}
+</style>
+<script data-edit-script="true" data-weeai-img>
+(function(){
+  if (window.__weeaiImg) return; window.__weeaiImg = 1;
+  var MAP = {};
+  var BRIDGE = false;
+  var asked = {};
+  function seed(q){ return String(q || 'fallback').toLowerCase().replace(/[^a-z0-9가-힣]+/g, '-').slice(0, 32) || 'fallback'; }
+  function fallback(q, w, h){ return 'https://picsum.photos/seed/' + encodeURIComponent(seed(q)) + '/' + w + '/' + h; }
+  function box(img){
+    // 배치 크기(offset)를 먼저 — 모션 무대는 화면에 맞추려고 통째로 줄여 그려서 화면상 크기(rect)는 실제의 절반쯤이다
+    var r = img.getBoundingClientRect();
+    var w = img.offsetWidth || Math.round(r.width) || 600, h = img.offsetHeight || Math.round(r.height) || Math.round(w * 2 / 3);
+    return { w: Math.min(Math.max(w * 2, 400), 2000), h: Math.min(Math.max(h * 2, 300), 2000) };
+  }
+  var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  // 검색 응답을 기다리는 동안: 투명 임시 이미지 + 반짝임(깨진 아이콘·대체 문구가 보이지 않게)
+  function hold(img){
+    if (img.getAttribute('data-img-pending')) return;
+    img.setAttribute('data-img-pending', '1');
+    if (!img.getAttribute('src')) img.setAttribute('src', BLANK);
+  }
+  // 진짜 사진이 다 받아지면 반짝임을 끄고 살짝 나타나게 한다
+  function settle(img){
+    img.removeAttribute('data-img-pending');
+    img.setAttribute('data-img-fadein', '1');
+  }
+  function apply(img, hit){
+    if (!hit || !hit.url) return;
+    hold(img);
+    img.addEventListener('load', function onLoad(){ if (img.getAttribute('src') === BLANK) return; img.removeEventListener('load', onLoad); settle(img); });
+    img.setAttribute('src', hit.url);
+    img.setAttribute('data-img-resolved', '1');
+    if (hit.author && !img.getAttribute('title')) img.setAttribute('title', 'Photo: ' + hit.author + (hit.provider ? ' / ' + hit.provider : ''));
+    if (hit.link) img.setAttribute('data-img-credit', hit.link);
+  }
+  function scan(){
+    var imgs = document.querySelectorAll('img[data-img-query]:not([data-img-resolved])');
+    var ask = [];
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      var q = (img.getAttribute('data-img-query') || '').trim();
+      if (!q) continue;
+      if (MAP[q]) { apply(img, MAP[q]); continue; }
+      hold(img);
+      var b = box(img);
+      if (!BRIDGE) { apply(img, { url: fallback(q, b.w, b.h) }); continue; }
+      if (!asked[q]) { asked[q] = 1; ask.push({ q: q, w: b.w, h: b.h }); }
+    }
+    if (ask.length) parent.postMessage({ type: 'weeai-img-query', items: ask }, '*');
+  }
+  var timer = null;
+  function later(){ if (timer) return; timer = setTimeout(function(){ timer = null; scan(); }, 60); }
+  window.addEventListener('message', function(e){
+    var d = e.data;
+    if (!d || d.type !== 'weeai-img-result' || !d.map) return;
+    for (var k in d.map) MAP[k] = d.map[k];
+    scan();
+  });
+  document.addEventListener('error', function(e){
+    var el = e.target;
+    if (!el || el.tagName !== 'IMG' || el.getAttribute('data-img-fallback')) return;
+    el.setAttribute('data-img-fallback', '1');
+    el.removeAttribute('data-img-pending');
+    var b = box(el);
+    el.setAttribute('src', fallback(el.getAttribute('data-img-query') || el.getAttribute('alt') || el.getAttribute('src'), b.w, b.h));
+  }, true);
+  function start(){
+    scan();
+    new MutationObserver(later).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-img-query'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+</head>
+<body class="font-sans antialiased">
+  <div id="root"></div>
+  <noscript>이 상호작용 시안을 사용하려면 JavaScript를 허용해 주세요.</noscript>
+
+  <script type="text/babel">
+    // Lucide 아이콘 컴포넌트 헬퍼
+    const createLucideIcon = (iconName) => {
+      return ({ className = '', size = 24, strokeWidth = 2, ...props }) => {
+        const ref = React.useRef(null);
+        React.useEffect(() => {
+          if (ref.current && typeof lucide !== 'undefined' && lucide[iconName]) {
+            ref.current.innerHTML = '';
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            const iconNode = lucide.createElement(lucide[iconName]);
+            svg.innerHTML = iconNode.innerHTML;
+            Array.from(iconNode.attributes).forEach(attr => {
+              svg.setAttribute(attr.name, attr.value);
+            });
+            if (className) svg.setAttribute('class', className);
+            svg.setAttribute('width', size);
+            svg.setAttribute('height', size);
+            svg.setAttribute('stroke-width', strokeWidth);
+            ref.current.appendChild(svg);
+          }
+        }, [className, size, strokeWidth]);
+        return React.createElement('span', {
+          ref,
+          style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
+          ...props
+        });
+      };
+    };
+    const Bell = createLucideIcon('Bell');
+    const Grid = createLucideIcon('Grid');
+    const Activity = createLucideIcon('Activity');
+    const List = createLucideIcon('List');
+    const File = createLucideIcon('File');
+    const ArrowRight = createLucideIcon('ArrowRight');
+    const ChevronRight = createLucideIcon('ChevronRight');
+    const Check = createLucideIcon('Check');
+    const X = createLucideIcon('X');
+    const Plus = createLucideIcon('Plus');
+    const Download = createLucideIcon('Download');
+    const Info = createLucideIcon('Info');
+    const Lock = createLucideIcon('Lock');
+    const Layers = createLucideIcon('Layers');
+    const Monitor = createLucideIcon('Monitor');
+    const MessageSquare = createLucideIcon('MessageSquare');
+    const MousePointer = createLucideIcon('MousePointer');
+    const Clock = createLucideIcon('Clock');
+    const AlertCircle = createLucideIcon('AlertCircle');
+    const Menu = createLucideIcon('Menu');
+    const ExternalLink = createLucideIcon('ExternalLink');
+    const Eye = createLucideIcon('Eye');
+    const Settings = createLucideIcon('Settings');
+    const CheckCircle = createLucideIcon('CheckCircle');
+    const Smartphone = createLucideIcon('Smartphone');
+
+    
+
+    const { useState, useRef, useEffect } = React;
+
+    const numberFormat = new Intl.NumberFormat('ko-KR');
+    const timeFormat = new Intl.DateTimeFormat('ko-KR', {
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    const dateFormat = new Intl.DateTimeFormat('ko-KR', {
+      year: 'numeric', month: 'long', day: 'numeric'
+    });
+
+    const removalReasons = {
+      REASON_CLICK: '알림 탭(열람 가능성)',
+      REASON_CANCEL: '개별 삭제',
+      REASON_CANCEL_ALL: '전체 삭제',
+      REASON_APP_CANCEL: '원본 앱에서 취소',
+      REASON_TIMEOUT: '표시 시간 만료'
+    };
+
+    function Character({ className = '' }) {
+      return (
+        <svg viewBox="0 0 156 150" className={className} aria-hidden="true">
+          <ellipse cx="80" cy="139" rx="40" ry="5" fill="#ddd7e7" />
+          <path d="M39 52 C25 30 37 16 49 22 L65 35 C78 31 91 32 102 37 C114 16 135 24 129 47 L122 64 C142 97 129 130 103 135 L53 135 C26 131 16 109 26 83 Z"
+            fill="#c6b2e7" stroke="#75608b" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M44 36 L51 45 M116 38 L111 48" stroke="#a18ac2" strokeWidth="5" strokeLinecap="round" />
+          <ellipse cx="79" cy="103" rx="30" ry="27" fill="#e8dff3" />
+          <ellipse cx="59" cy="77" rx="3.5" ry="5" fill="#42384b" />
+          <ellipse cx="99" cy="77" rx="3.5" ry="5" fill="#42384b" />
+          <path d="M71 87 Q79 96 87 87" fill="none" stroke="#574265" strokeWidth="2.8" strokeLinecap="round" />
+          <ellipse cx="47" cy="88" rx="8" ry="4" fill="#dfa7b8" />
+          <ellipse cx="110" cy="88" rx="8" ry="4" fill="#dfa7b8" />
+          <path d="M31 93 Q11 84 14 71 Q18 63 24 73 L33 78"
+            fill="#c6b2e7" stroke="#75608b" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M125 97 Q139 101 135 114" fill="none" stroke="#75608b" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M51 131 L46 139 M104 132 L111 139" stroke="#75608b" strokeWidth="5" strokeLinecap="round" />
+        </svg>
+      );
+    }
+
+    function Badge({ children, tone = 'neutral' }) {
+      const tones = {
+        neutral: 'bg-[#eeefe9] text-[#62685b]',
+        purple: 'bg-lavender text-brand',
+        green: 'bg-sage text-olive',
+        amber: 'bg-[#f5eddf] text-[#88612c]'
+      };
+      return <span className={`inline-flex shrink-0 items-center rounded-md px-2 py-1 text-[10px] font-semibold ${tones[tone]}`}>{children}</span>;
+    }
+
+    function Modal({ title, onClose, children }) {
+      const dialogRef = useRef(null);
+      const closeRef = useRef(null);
+      useEffect(() => {
+        const previousFocus = document.activeElement;
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        closeRef.current?.focus();
+
+        function handleKey(event) {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            onClose();
+          }
+          if (event.key === 'Tab') {
+            const items = dialogRef.current?.querySelectorAll(
+              'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'
+            );
+            if (!items?.length) return;
+            const first = items[0];
+            const last = items[items.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault();
+              last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first.focus();
+            }
+          }
+        }
+        window.addEventListener('keydown', handleKey);
+        return () => {
+          window.removeEventListener('keydown', handleKey);
+          document.body.style.overflow = previousOverflow;
+          if (previousFocus?.isConnected) previousFocus.focus();
+        };
+      }, []);
+
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#20251c]/35 p-4"
+          onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+          <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="dialog-heading"
+            className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-white p-5 shadow-xl sm:p-6">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 id="dialog-heading" className="text-lg font-bold">{title}</h2>
+              <button type="button" ref={closeRef} onClick={onClose} aria-label="대화상자 닫기"
+                className="rounded-lg p-2 text-muted hover:bg-paper">
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            {children}
+          </section>
+        </div>
+      );
+    }
+
+    function App() {
+      const [mobileMenu, setMobileMenu] = useState(false);
+      const [activeNav, setActiveNav] = useState('workspace');
+      const [permissions, setPermissions] = useState({ notification: false, overlay: false });
+      const [logs, setLogs] = useState([]);
+      const [filter, setFilter] = useState('all');
+      const [notice, setNotice] = useState(null);
+      const [overlayVisible, setOverlayVisible] = useState(false);
+      const [detailOpen, setDetailOpen] = useState(false);
+      const [appRead, setAppRead] = useState(false);
+      const [originalPresent, setOriginalPresent] = useState(false);
+      const [reason, setReason] = useState('REASON_CANCEL');
+      const [touchCount, setTouchCount] = useState(0);
+      const [selectedLog, setSelectedLog] = useState(null);
+      const [toast, setToast] = useState('');
+      const [nativeRecords, setNativeRecords] = useState([]);
+      const [device, setDevice] = useState('');
+      const [securityApp, setSecurityApp] = useState('');
+      const [nativeResult, setNativeResult] = useState('visible');
+      const [nativeNotes, setNativeNotes] = useState('');
+      const [formError, setFormError] = useState({});
+      const deviceRef = useRef(null);
+      const securityRef = useRef(null);
+      const notesRef = useRef(null);
+      const sequence = useRef(0);
+      const logSequence = useRef(0);
+      const characterRef = useRef(null);
+      const pendingCount = notice && !appRead ? 1 : 0;
+
+      useEffect(() => {
+        if (!toast) return;
+        const timer = setTimeout(() => setToast(''), 3000);
+        return () => clearTimeout(timer);
+      }, [toast]);
+
+      function addLog(type, event, description, data = {}) {
+        const entry = {
+          id: ++logSequence.current,
+          time: Date.now(),
+          source: '브라우저 모의 동작',
+          type, event, description, data
+        };
+        setLogs(previous => [entry, ...previous]);
+      }
+
+      function togglePermission(key) {
+        const next = !permissions[key];
+        setPermissions(previous => ({ ...previous, [key]: next }));
+        addLog('permission', '권한 상태 모의 변경',
+          `${key === 'notification' ? '알림 접근' : '다른 앱 위에 표시'} · ${next ? '허용 가정' : '미허용 가정'}`,
+          { permission: key, simulatedGranted: next });
+        if (key === 'overlay' && !next) {
+          setOverlayVisible(false);
+          setDetailOpen(false);
+        }
+      }
+
+      function receiveNotice() {
+        if (!permissions.notification) {
+          setToast('먼저 알림 접근을 ‘허용 가정’으로 변경해 주세요.');
+          return;
+        }
+        const id = 4100 + ++sequence.current;
+        const next = {
+          packageName: 'kr.co.bbok.integration',
+          id,
+          tag: 'integration-message',
+          key: `0|kr.co.bbok.integration|${id}|integration-message|10234`,
+          postTime: Date.now(),
+          title: '이서연 · 주말 모임',
+          content: '토요일 오후 2시에 동네 책방 앞에서 만나자. 소개할 장소도 하나 골라뒀어!'
+        };
+        setNotice(next);
+        setAppRead(false);
+        setOriginalPresent(true);
+        setDetailOpen(false);
+        setOverlayVisible(permissions.overlay);
+        addLog('notification', '알림 수신 모의 실행', '식별 정보와 수신 시각 기록', next);
+        if (permissions.overlay) {
+          addLog('overlay', '캐릭터 표시', '미리보기 영역 안에 고정 캐릭터 표시', { notificationKey: next.key });
+        }
+      }
+
+      function showOverlay() {
+        if (!notice || !permissions.overlay) return;
+        setOverlayVisible(true);
+        addLog('overlay', '캐릭터 다시 표시', '기존 알림 상태를 유지하고 캐릭터만 표시');
+      }
+
+      function hideOverlay() {
+        setOverlayVisible(false);
+        setDetailOpen(false);
+        addLog('overlay', '캐릭터 숨김', '앱 내부 확인 상태와 원본 알림 상태는 변경하지 않음');
+      }
+
+      function openDetail() {
+        setDetailOpen(previous => !previous);
+        addLog('touch', detailOpen ? '캐릭터 터치 · 알림창 접기' : '캐릭터 터치 · 알림창 열기',
+          '웹 미리보기의 캐릭터 영역에서 터치 수신');
+      }
+
+      function markRead() {
+        setAppRead(true);
+        addLog('notification', '앱 내부 확인 처리', '원본 알림은 제거하지 않음', { notificationKey: notice.key });
+      }
+
+      function removeOriginal() {
+        if (!notice || !originalPresent) return;
+        setOriginalPresent(false);
+        addLog('removal', '원본 제거 콜백 모의 실행', removalReasons[reason], {
+          notificationKey: notice.key,
+          callback: 'onNotificationRemoved',
+          reason,
+          actualAndroidCallback: false
+        });
+        setToast('제거 사유를 모의 기록했어요. 실제 Android 콜백은 아닙니다.');
+      }
+
+      function touchOutside() {
+        setTouchCount(value => value + 1);
+        addLog('touch', '바깥 영역 터치', '아래쪽 모의 앱 버튼이 클릭을 수신함 · Android 터치 전달 검증 아님');
+      }
+
+      function saveNativeRecord(event) {
+        event.preventDefault();
+        const errors = {};
+        if (!device.trim()) errors.device = '기기 모델과 Android 버전을 입력해 주세요.';
+        if (!securityApp.trim()) errors.app = '직접 확인한 앱과 버전을 입력해 주세요.';
+        if (!nativeNotes.trim()) errors.notes = '표시 여부, 터치 동작, 경고 등 실제 관찰 내용을 입력해 주세요.';
+        setFormError(errors);
+        if (Object.keys(errors).length) {
+          if (errors.device) deviceRef.current?.focus();
+          else if (errors.app) securityRef.current?.focus();
+          else notesRef.current?.focus();
+          return;
+        }
+        const record = {
+          time: Date.now(), device: device.trim(), app: securityApp.trim(),
+          result: nativeResult, notes: nativeNotes.trim(),
+          source: '사용자 직접 입력 · 자동 검증 아님'
+        };
+        setNativeRecords(previous => [record, ...previous]);
+        setNativeNotes('');
+        setToast('직접 입력한 실기기 관찰 기록을 이 페이지에 보관했어요.');
+      }
+
+      function exportRecords() {
+        const payload = {
+          title: '뾱알림 첫 통합 실험 기록',
+          exportedAt: new Date().toISOString(),
+          disclaimer: '웹 모의 기록과 사용자 직접 입력 기록입니다. Android 테스트 앱의 자동 수집 결과가 아닙니다.',
+          browserSimulation: logs,
+          manuallyEnteredDeviceObservations: nativeRecords
+        };
+        const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = '뾱알림-통합실험-기록.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setToast('웹 모의 기록과 수동 관찰 기록을 구분해 내보냈어요.');
+      }
+
+      const filteredLogs = logs.filter(entry => filter === 'all' || entry.type === filter);
+      const navItems = [
+        { id: 'workspace', label: '통합 실험', Icon: Grid },
+        { id: 'event-log', label: '이벤트 기록', Icon: List },
+        { id: 'device-check', label: '실기기 관찰', Icon: Monitor },
+        { id: 'scope', label: '범위와 다음 단계', Icon: File }
+      ];
+      const resultLabels = { visible: '표시됨', blocked: '표시 차단', conflict: '충돌·경고 발생', uncertain: '판단 보류' };
+
+      function renderNav(mobile = false) {
+        return (
+          <nav aria-label={mobile ? '모바일 주요 메뉴' : '주요 메뉴'} className="space-y-1.5">
+            {navItems.map(({ id, label, Icon }) => (
+              <a key={id} href={`#${id}`}
+                onClick={() => { setActiveNav(id); setMobileMenu(false); }}
+                aria-current={activeNav === id ? 'location' : undefined}
+                className={`flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm transition-colors ${
+                  activeNav === id ? 'bg-sage font-semibold text-olive' : 'text-muted hover:bg-[#eeeee7] hover:text-ink'
+                }`}>
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                {label}
+                {id === 'event-log' && <span className="ml-auto text-xs tabular-nums">{numberFormat.format(logs.length)}</span>}
+              </a>
+            ))}
+          </nav>
+        );
+      }
+
+      return (
+        <div className="mx-auto flex max-w-[1680px] items-start">
+          <aside className="sticky top-0 hidden h-dvh w-[224px] shrink-0 flex-col border-r border-line bg-[#f3f3ed] px-5 py-8 lg:flex">
+            <a href="#workspace" className="mb-10 flex items-center gap-2.5 px-2" aria-label="뾱알림 통합 실험으로 이동">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e7e0ee] text-brand">
+                <Bell className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="text-xl font-extrabold tracking-[-.06em]">뾱알림<span className="text-brand">.</span></span>
+            </a>
+            <p className="mb-3 px-3 text-[10px] font-semibold tracking-[.08em] text-muted">기술 검증 작업 공간</p>
+            {renderNav()}
+            <div className="mt-auto rounded-xl border border-[#dedfd5] bg-[#f9f9f4] p-4">
+              <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-olive">
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                첫 실험에 집중하기
+              </div>
+              <p className="text-[11px] leading-5 text-muted">최종 디자인보다 알림 수집, 오버레이, 터치 동작을 먼저 확인합니다.</p>
+              <div className="mt-3 border-t border-line pt-3 text-[10px] text-muted">통합 범위 · S1 · S4 · S2 · S5</div>
+            </div>
+            <p className="mt-5 px-2 text-[10px] text-muted">화면·상호작용 시안 · 버전 0.1</p>
+          </aside>
+
+          <div className="min-w-0 flex-1">
+            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#fcfcf9] px-5 py-4 md:px-8 xl:px-10">
+              <div className="flex items-center gap-2 text-xs text-muted">
+                <button type="button" className="mr-1 rounded-lg p-2 hover:bg-sage lg:hidden"
+                  aria-label="메뉴 열기" aria-expanded={mobileMenu} aria-controls="mobile-navigation"
+                  onClick={() => setMobileMenu(value => !value)}>
+                  <Menu className="h-5 w-5" aria-hidden="true" />
+                </button>
+                <span className="font-semibold text-ink">뾱알림</span>
+                <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                <span>첫 통합 실험</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="hidden text-[11px] text-muted sm:block">{dateFormat.format(new Date())}</span>
+                <button type="button" onClick={exportRecords} disabled={!logs.length && !nativeRecords.length}
+                  className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-xs font-medium hover:bg-sage">
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />기록 내보내기
+                </button>
+              </div>
+            </header>
+
+            {mobileMenu && <div id="mobile-navigation" className="border-b border-line bg-white p-4 lg:hidden">{renderNav(true)}</div>}
+
+            <main className="mx-auto max-w-[1230px] px-4 pb-12 pt-7 md:px-8 xl:px-10">
+              <section id="workspace" className="section-anchor">
+                <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="mb-2 flex items-center gap-2">
+                      <span className="h-1.5 w-1.5 rounded-full bg-olive" aria-hidden="true"></span>
+                      <p className="text-[11px] font-semibold text-olive">설계서 10.7 기준 · 최소 검증 범위</p>
+                    </div>
+                    <h1 className="text-[27px] font-bold tracking-[-.045em] md:text-[32px]">작게 띄우고, 정확히 확인하기</h1>
+                    <p className="mt-2 text-sm leading-6 text-muted">알림을 받고, 캐릭터를 띄우고, 터치와 원본 상태를 따로 기록합니다.</p>
+                  </div>
+                  <Badge tone="purple">Android 실기기 검증 전</Badge>
+                </div>
+
+                <div className="mb-6 flex items-start gap-3 rounded-xl border border-[#e2dbe9] bg-[#f4f0f8] px-4 py-3.5">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                  <div className="text-xs leading-5">
+                    <strong className="font-semibold text-[#604879]">이 화면은 Android 테스트 앱이 아닙니다.</strong>
+                    <p className="mt-0.5 text-[#655c6c]">아래 동작은 브라우저 안의 모의 실행입니다. 시스템 권한 요청, 실제 알림 수집, 다른 앱 위 표시 및 금융·보안 앱 충돌은 Android 실기기에서 별도로 검증해야 합니다.</p>
+                  </div>
+                </div>
+
+                <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {[
+                    { number: '01', title: '권한과 알림 수집', desc: '접근 권한 · 수신 로그 · 식별 정보', Icon: Bell },
+                    { number: '02', title: '오버레이와 터치', desc: '캐릭터 · 알림창 · 바깥 영역', Icon: Layers },
+                    { number: '03', title: '원본 상태와 충돌', desc: '제거 사유 · 금융·보안 앱 관찰', Icon: Lock }
+                  ].map(item => (
+                    <div key={item.number} className="flex items-start gap-3 rounded-xl border border-line bg-white p-4 shadow-card">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-paper text-olive">
+                        <item.Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <p className="text-[10px] font-medium text-muted">검증 {item.number}</p>
+                        <h2 className="mt-1 text-sm font-semibold">{item.title}</h2>
+                        <p className="mt-1.5 text-[11px] leading-4 text-muted">{item.desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(290px,1fr)]">
+                  <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-card" aria-labelledby="preview-heading">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+                      <div className="flex items-center gap-2">
+                        <Monitor className="h-4 w-4 text-olive" aria-hidden="true" />
+                        <h2 id="preview-heading" className="text-sm font-semibold">오버레이 상호작용</h2>
+                      </div>
+                      <Badge>웹 미리보기</Badge>
+                    </div>
+
+                    <div className="dot-grid p-4 sm:p-6">
+                      <div className="relative mx-auto min-h-[448px] max-w-[440px] overflow-hidden rounded-[22px] border border-[#d9dcd1] bg-[#f7f6f1] shadow-card">
+                        <div className="flex items-center justify-between border-b border-line bg-[#fcfcf9] px-5 py-3.5">
+                          <span className="flex items-center gap-2 text-[11px] font-semibold">
+                            <File className="h-3.5 w-3.5 text-olive" aria-hidden="true" />아래쪽 앱 · 모의 메모
+                          </span>
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#879472]" aria-hidden="true"></span>
+                        </div>
+                        <div className="px-6 py-7">
+                          <p className="text-[10px] text-muted">개인 기록 / 모임 준비</p>
+                          <h3 className="mt-3 text-xl font-bold tracking-tight">주말에 나누고 싶은 이야기</h3>
+                          <p className="mt-4 text-xs leading-7 text-muted">자주 가는 동네 책방과 산책길.<br />이번에는 각자의 작은 장소를 소개하기.</p>
+                          <div className="my-5 h-px bg-line"></div>
+                          <p className="text-xs leading-7 text-muted">토요일 오후 2시<br />책 한 권과 좋아하는 장소 사진 챙기기</p>
+                          <button type="button" onClick={touchOutside}
+                            className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#d9dccc] bg-white px-3.5 py-2.5 text-xs font-medium text-olive hover:bg-sage">
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />메모 항목 추가
+                          </button>
+                          <p className="mt-2 text-[10px] text-muted" aria-live="polite">바깥 영역 수신 {numberFormat.format(touchCount)}회</p>
+                        </div>
+
+                        {overlayVisible && notice && (
+                          <div className="pointer-events-none absolute inset-0 z-10">
+                            <div className="overlay-enter pointer-events-auto absolute bottom-3 right-3 w-[min(250px,calc(100%-24px))]">
+                              {detailOpen && (
+                                <section aria-label="모의 알림창" className="mb-2 overflow-hidden rounded-xl border border-[#d9cce5] bg-white shadow-lg">
+                                  <div className="flex items-center justify-between border-b border-[#eee6f5] bg-[#f7f3fb] px-3 py-2">
+                                    <h3 className="text-xs font-semibold text-brand">수신 알림 · 모의 내용</h3>
+                                    <button type="button" onClick={() => { setDetailOpen(false); characterRef.current?.focus(); }}
+                                      aria-label="모의 알림창 닫기" className="rounded-md p-1.5 hover:bg-lavender">
+                                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </button>
+                                  </div>
+                                  <div className="p-3">
+                                    <p className="text-xs font-semibold">{notice.title}</p>
+                                    <p className="mt-2 text-[11px] leading-5 text-muted">{notice.content}</p>
+                                    <button type="button" disabled={appRead} onClick={markRead}
+                                      className="mt-3 w-full rounded-lg bg-ink px-3 py-2 text-[11px] font-medium text-white hover:bg-[#484e43]">
+                                      {appRead ? '앱 내부 확인 완료' : '앱 내부에서 확인 처리'}
+                                    </button>
+                                  </div>
+                                </section>
+                              )}
+                              <div className="relative rounded-xl border border-[#ddd2e9] bg-white p-3 pr-9 shadow-card">
+                                <button type="button" onClick={openDetail} aria-expanded={detailOpen}
+                                  className="w-full rounded text-left text-xs font-semibold text-ink hover:text-brand">
+                                  {appRead ? '확인한 알림이 있어요' : '새 메시지가 도착했어요'}
+                                  <span className="mt-1 block text-[10px] font-normal text-muted">캐릭터를 눌러 알림창 열기</span>
+                                </button>
+                                <button type="button" onClick={hideOverlay} aria-label="알림 상태를 유지하고 캐릭터만 숨기기"
+                                  className="absolute right-1 top-1 rounded-lg p-2 text-muted hover:bg-lavender">
+                                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                              <div className="flex justify-end">
+                                <button ref={characterRef} type="button" onClick={openDetail}
+                                  aria-label={detailOpen ? '고정 캐릭터를 눌러 알림창 접기' : '고정 캐릭터를 눌러 알림창 열기'}
+                                  aria-expanded={detailOpen}
+                                  className="rounded-2xl transition-transform hover:-translate-y-1">
+                                  <Character className="h-[104px] w-[108px]" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                        {!overlayVisible && (
+                          <div className="absolute bottom-4 right-4 rounded-lg border border-line bg-[#ffffffeb] px-3 py-2 text-[10px] text-muted">
+                            {notice ? '캐릭터 숨김 · 수신 기록 유지' : '모의 알림 수신 대기 중'}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-2 border-t border-line px-5 py-3 text-[10px] leading-5 text-muted">
+                      <Info className="mt-1 h-3 w-3 shrink-0" aria-hidden="true" />
+                      <p>고정 캐릭터는 임시 검증 자산입니다. 외형·위치·크기·애니메이션은 미확정이며, 이 미리보기는 Android의 시스템 터치 전달을 재현하지 않습니다.</p>
+                    </div>
+                  </section>
+
+                  <div className="space-y-4">
+                    <section className="rounded-2xl border border-line bg-white p-5 shadow-card" aria-labelledby="controls-heading">
+                      <div className="mb-4 flex items-center justify-between">
+                        <h2 id="controls-heading" className="text-sm font-semibold">모의 실행 준비</h2>
+                        <Badge tone="purple">실제 권한 아님</Badge>
+                      </div>
+                      {[
+                        { key: 'notification', title: '알림 접근', desc: '알림 수신 가능 상태를 가정' },
+                        { key: 'overlay', title: '다른 앱 위에 표시', desc: '오버레이 허용 상태를 가정' }
+                      ].map(item => (
+                        <div key={item.key} className="flex items-center justify-between gap-3 border-b border-line py-3 first:pt-0">
+                          <div>
+                            <p className="text-xs font-semibold">{item.title}</p>
+                            <p className="mt-1 text-[10px] leading-4 text-muted">{item.desc}</p>
+                          </div>
+                          <button type="button" role="switch" aria-checked={permissions[item.key]}
+                            aria-label={`${item.title} 허용 상태 모의 설정`}
+                            onClick={() => togglePermission(item.key)}
+                            className={`relative h-[24px] w-[42px] shrink-0 rounded-full p-[3px] ${permissions[item.key] ? 'bg-olive' : 'bg-[#d6d9ce]'}`}>
+                            <span className={`block h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform ${permissions[item.key] ? 'translate-x-[18px]' : ''}`}></span>
+                          </button>
+                        </div>
+                      ))}
+                      <button type="button" onClick={receiveNotice} disabled={!permissions.notification}
+                        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-4 py-3 text-xs font-semibold text-white hover:bg-[#484e43]">
+                        <Plus className="h-4 w-4" aria-hidden="true" />모의 알림 수신
+                      </button>
+                      <button type="button" onClick={overlayVisible ? hideOverlay : showOverlay}
+                        disabled={!notice || !permissions.overlay}
+                        className="mt-2 w-full rounded-xl border border-line py-2.5 text-xs font-medium text-muted hover:bg-paper">
+                        {overlayVisible ? '캐릭터만 숨기기' : '같은 캐릭터 다시 표시'}
+                      </button>
+                      <p className="mt-3 text-[10px] leading-4 text-muted">각 수신은 별도 식별자로 기록됩니다. 미리보기에는 가장 최근 알림을 표시합니다.</p>
+                    </section>
+
+                    <section className="rounded-2xl border border-line bg-white p-5 shadow-card" aria-labelledby="state-heading">
+                      <h2 id="state-heading" className="mb-4 text-sm font-semibold">서로 다른 두 가지 상태</h2>
+                      <div className="flex items-center justify-between gap-2 py-2 text-xs">
+                        <span className="text-muted">앱 내부 확인 상태</span>
+                        <Badge tone={appRead ? 'green' : 'neutral'}>{!notice ? '수신 전' : appRead ? '확인 완료' : '미확인'}</Badge>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 border-b border-line pb-4 pt-2 text-xs">
+                        <span className="text-muted">원본 알림 상태 · 모의</span>
+                        <Badge>{!notice ? '수신 전' : originalPresent ? '유지 중' : '제거됨'}</Badge>
+                      </div>
+                      <label htmlFor="removal-reason" className="mb-2 mt-4 block text-[11px] font-medium">원본 제거 사유 가정</label>
+                      <select id="removal-reason" value={reason} onChange={event => setReason(event.target.value)}
+                        className="w-full rounded-lg border border-line bg-paper px-3 py-2.5 text-xs">
+                        {Object.entries(removalReasons).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                      </select>
+                      <button type="button" disabled={!originalPresent} onClick={removeOriginal}
+                        className="mt-2 w-full rounded-lg border border-line py-2.5 text-xs font-medium hover:bg-paper">제거 콜백 모의 기록</button>
+                      <p className="mt-3 text-[10px] leading-4 text-muted">캐릭터 숨김, 앱 내부 확인, 원본 알림 제거는 각각 별도 사건으로 기록합니다.</p>
+                    </section>
+                  </div>
+                </div>
+              </section>
+
+              <section id="event-log" className="section-anchor mt-8 overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+                  <div className="flex items-center gap-2">
+                    <Activity className="h-4 w-4 text-olive" aria-hidden="true" />
+                    <h2 className="text-sm font-semibold">이벤트 기록</h2>
+                    <span className="text-xs tabular-nums text-muted">{numberFormat.format(logs.length)}건</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="log-filter" className="text-[11px] text-muted">유형</label>
+                    <select id="log-filter" value={filter} onChange={event => setFilter(event.target.value)}
+                      className="rounded-lg border border-line bg-white px-2 py-1.5 text-[11px]">
+                      <option value="all">전체 기록</option>
+                      <option value="permission">권한 가정</option>
+                      <option value="notification">알림 수신·확인</option>
+                      <option value="overlay">오버레이</option>
+                      <option value="touch">터치</option>
+                      <option value="removal">원본 제거</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-[64px_minmax(0,1fr)_36px] gap-3 bg-[#fafbf7] px-5 py-2.5 text-[10px] font-medium text-muted sm:grid-cols-[78px_160px_minmax(0,1fr)_48px]">
+                  <span>수신 시각</span><span>이벤트</span><span className="hidden sm:block">기록 내용</span><span className="text-right">상세</span>
+                </div>
+                <div className="max-h-[330px] overflow-y-auto" aria-live="polite">
+                  {!filteredLogs.length ? (
+                    <div className="flex flex-col items-center px-6 py-10 text-center">
+                      <List className="mb-3 h-6 w-6 text-muted" aria-hidden="true" />
+                      <p className="text-xs font-medium">{logs.length ? '이 유형의 기록이 아직 없어요' : '아직 수집된 모의 기록이 없어요'}</p>
+                      <p className="mt-2 text-[11px] leading-5 text-muted">{logs.length ? '다른 유형을 선택하거나 해당 동작을 실행해 주세요.' : '권한 상태를 가정하고 모의 알림을 수신해 보세요.'}</p>
+                    </div>
+                  ) : filteredLogs.map(entry => (
+                    <div key={entry.id} className="grid grid-cols-[64px_minmax(0,1fr)_36px] items-center gap-3 border-t border-line px-5 py-3 first:border-0 sm:grid-cols-[78px_160px_minmax(0,1fr)_48px]">
+                      <time className="text-[10px] tabular-nums text-muted" dateTime={new Date(entry.time).toISOString()}>{timeFormat.format(entry.time)}</time>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold leading-5">{entry.event}</p>
+                        <p className="text-[10px] text-muted sm:hidden">{entry.description}</p>
+                      </div>
+                      <p className="hidden min-w-0 text-[11px] leading-5 text-muted sm:block">{entry.description}</p>
+                      <button type="button" onClick={() => setSelectedLog(entry)} aria-label={`${entry.event} 상세 보기`}
+                        className="ml-auto rounded-lg p-2 text-muted hover:bg-sage">
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="border-t border-line px-5 py-3 text-[10px] leading-5 text-muted">웹 모의 기록만 표시됩니다. 기록은 현재 페이지 메모리에만 유지되며, 새로고침 전에 내보내 주세요.</div>
+              </section>
+
+              <section id="device-check" className="section-anchor mt-8 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+                <div className="rounded-2xl border border-line bg-[#efefe7] p-5 md:p-6">
+                  <Badge tone="amber">Android에서 직접 확인</Badge>
+                  <h2 className="mt-4 text-xl font-bold tracking-tight">금융·보안 앱과 함께 사용하면?</h2>
+                  <p className="mt-3 text-xs leading-6 text-muted">오버레이 표시 여부만으로 통과를 판단하지 않습니다. 아래 앱의 입력·터치, 보안 경고, 화면 전환까지 실기기에서 관찰합니다.</p>
+                  <ol className="mt-5 space-y-3">
+                    {[
+                      '기기·운영체제·앱 버전 기록',
+                      '오버레이 전후의 표시·터치 동작 비교',
+                      '차단·숨김·경고·충돌 현상 기록'
+                    ].map((text, index) => (
+                      <li key={text} className="flex items-center gap-3 text-xs">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#d6d9cb] bg-[#fafbf6] text-[10px] text-olive">{index + 1}</span>
+                        {text}
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="mt-6 border-t border-[#dce0d2] pt-4 text-[11px] leading-5 text-muted">
+                    <strong className="font-semibold text-ink">자동 검증된 실기기 결과: 없음</strong>
+                    <p className="mt-1">오른쪽 입력은 관찰 기록용입니다. 입력했다고 기술 검증 완료로 변경되지 않습니다.</p>
+                  </div>
+                </div>
+
+                <form noValidate onSubmit={saveNativeRecord} className="rounded-2xl border border-line bg-white p-5 shadow-card md:p-6">
+                  <h3 className="text-sm font-semibold">실기기 관찰 직접 기록</h3>
+                  <p className="mb-4 mt-1.5 text-[11px] leading-5 text-muted">실제로 확인한 경우에만 작성해 주세요. 개인정보나 금융 정보는 입력하지 마세요.</p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="device" className="mb-1.5 block text-[11px] font-medium">기기 / Android 버전 <span className="text-brand">필수</span></label>
+                      <input id="device" ref={deviceRef} name="device" value={device} onChange={event => setDevice(event.target.value)}
+                        autoComplete="off" aria-invalid={!!formError.device} aria-describedby={formError.device ? 'device-error' : undefined}
+                        className="w-full rounded-lg border border-line px-3 py-2.5 text-xs" />
+                      {formError.device && <p id="device-error" className="mt-1 text-[11px] text-[#a13e36]">{formError.device}</p>}
+                    </div>
+                    <div>
+                      <label htmlFor="security-app" className="mb-1.5 block text-[11px] font-medium">관찰한 앱 / 버전 <span className="text-brand">필수</span></label>
+                      <input id="security-app" ref={securityRef} name="securityApp" value={securityApp} onChange={event => setSecurityApp(event.target.value)}
+                        autoComplete="off" aria-invalid={!!formError.app} aria-describedby={formError.app ? 'app-error' : undefined}
+                        className="w-full rounded-lg border border-line px-3 py-2.5 text-xs" />
+                      {formError.app && <p id="app-error" className="mt-1 text-[11px] text-[#a13e36]">{formError.app}</p>}
+                    </div>
+                  </div>
+                  <label htmlFor="native-result" className="mb-1.5 mt-4 block text-[11px] font-medium">관찰 결과</label>
+                  <select id="native-result" value={nativeResult} onChange={event => setNativeResult(event.target.value)}
+                    className="w-full rounded-lg border border-line bg-white px-3 py-2.5 text-xs">
+                    {Object.entries(resultLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                  <label htmlFor="native-notes" className="mb-1.5 mt-4 block text-[11px] font-medium">관찰 내용 <span className="text-brand">필수</span></label>
+                  <textarea id="native-notes" ref={notesRef} name="observations" rows="3" value={nativeNotes}
+                    onChange={event => setNativeNotes(event.target.value)}
+                    aria-invalid={!!formError.notes} aria-describedby={formError.notes ? 'notes-error' : undefined}
+                    className="w-full resize-y rounded-lg border border-line px-3 py-2.5 text-xs leading-5" />
+                  {formError.notes && <p id="notes-error" className="mt-1 text-[11px] text-[#a13e36]">{formError.notes}</p>}
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-[10px] text-muted" aria-live="polite">직접 입력 기록 {numberFormat.format(nativeRecords.length)}건 · 이 페이지에만 보관</span>
+                    <button type="submit" className="rounded-lg bg-olive px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#4e5840]">관찰 기록 보관</button>
+                  </div>
+                  {nativeRecords.length > 0 && (
+                    <ul className="mt-4 space-y-2 border-t border-line pt-4">
+                      {nativeRecords.map((record, index) => (
+                        <li key={`${record.time}-${index}`} className="rounded-lg bg-paper p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="break-all text-[11px] font-semibold">{record.device} · {record.app}</p>
+                            <Badge tone="purple">{resultLabels[record.result]}</Badge>
+                          </div>
+                          <p className="mt-2 whitespace-pre-wrap break-words text-[11px] leading-5 text-muted">{record.notes}</p>
+                          <p className="mt-2 text-[10px] text-muted">사용자 직접 입력 · 자동 검증 아님</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </form>
+              </section>
+
+              <section id="scope" className="section-anchor mt-8 overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+                <div className="border-b border-line px-5 py-4">
+                  <h2 className="text-sm font-semibold">이번 실험의 경계</h2>
+                  <p className="mt-1 text-[11px] leading-5 text-muted">확정된 기술 작업과 아직 결정하지 않은 디자인 작업을 구분합니다.</p>
+                </div>
+                <div className="grid md:grid-cols-3">
+                  <div className="p-5">
+                    <p className="mb-4 flex items-center gap-2 text-xs font-semibold text-olive"><CheckCircle className="h-4 w-4" aria-hidden="true" />첫 Android 앱에 포함</p>
+                    <ul className="space-y-2 text-[11px] leading-5 text-muted">
+                      <li>알림 접근 권한 요청·상태 확인</li>
+                      <li>알림 수신·로그·식별 정보 기록</li>
+                      <li>다른 앱 위 고정 캐릭터 표시</li>
+                      <li>캐릭터 터치로 알림창 열기</li>
+                      <li>캐릭터·알림창·바깥 영역 터치 확인</li>
+                      <li>원본 제거 콜백·사유 기록</li>
+                      <li>금융·보안 앱과의 충돌 관찰</li>
+                    </ul>
+                  </div>
+                  <div className="border-t border-line p-5 md:border-l md:border-t-0">
+                    <p className="mb-4 flex items-center gap-2 text-xs font-semibold text-muted"><X className="h-4 w-4" aria-hidden="true" />첫 실험에서 제외</p>
+                    <ul className="space-y-2 text-[11px] leading-5 text-muted">
+                      <li>AI 중요도 판단</li>
+                      <li>캘린더 연동</li>
+                      <li>정교한 상황 판단</li>
+                      <li>캐릭터 개인화</li>
+                    </ul>
+                  </div>
+                  <div className="border-t border-line bg-[#fbfafc] p-5 md:border-l md:border-t-0">
+                    <p className="mb-4 flex items-center gap-2 text-xs font-semibold text-brand"><Clock className="h-4 w-4" aria-hidden="true" />미결정 · 후속 상세 설계</p>
+                    <ul className="space-y-2 text-[11px] leading-5 text-muted">
+                      <li>캐릭터 최종 외형·위치·크기</li>
+                      <li>등장·퇴장 애니메이션</li>
+                      <li>HTML 시안의 완성 범위</li>
+                      <li>HTML 작업과 Android 실험의 진행 순서</li>
+                    </ul>
+                    <p className="mt-4 rounded-lg bg-lavender p-3 text-[10px] leading-5 text-brand">캐릭터의 최종 표현은 3단계 상세 설계에서 결정합니다.</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3 border-t border-line bg-[#fafbf7] px-5 py-4">
+                  <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-olive" aria-hidden="true" />
+                  <p className="text-xs leading-6"><strong className="font-semibold">다음 기술 작업</strong><span className="ml-2 text-muted">S1 · S4 · S2 · S5를 포함한 최소 Android 테스트 앱을 만들고, 핵심 동작을 실기기에서 확인합니다.</span></p>
+                </div>
+              </section>
+
+              <footer className="mt-7 flex flex-wrap items-center justify-between gap-2 text-[10px] leading-5 text-muted">
+                <span>뾱알림 · 기술 검증을 위한 화면·상호작용 시안</span>
+                <span>기준: 제공된 통합 설계서 요약 및 참고 화면 2건</span>
+              </footer>
+            </main>
+          </div>
+
+          {selectedLog && (
+            <Modal title="이벤트 상세 기록" onClose={() => setSelectedLog(null)}>
+              <Badge tone="purple">{selectedLog.source}</Badge>
+              <h3 className="mt-4 text-base font-semibold">{selectedLog.event}</h3>
+              <p className="mt-2 text-xs leading-6 text-muted">{selectedLog.description}</p>
+              <dl className="mt-4 space-y-3 text-xs">
+                <div className="flex justify-between gap-3 border-b border-line pb-3">
+                  <dt className="text-muted">기록 시각</dt>
+                  <dd className="text-right">{dateFormat.format(selectedLog.time)} {timeFormat.format(selectedLog.time)}</dd>
+                </div>
+                {Object.entries(selectedLog.data).map(([key, value]) => (
+                  <div key={key} className="border-b border-line pb-3">
+                    <dt className="mb-1.5 font-medium text-muted">{{
+                      packageName: '패키지명', id: '알림 식별 번호', tag: '알림 태그',
+                      key: '알림 고유 키', postTime: '게시 시각', title: '알림 제목',
+                      content: '알림 내용', permission: '권한 구분',
+                      simulatedGranted: '모의 허용 상태', notificationKey: '연결된 알림 키',
+                      callback: '콜백 이름', reason: '제거 사유 코드',
+                      actualAndroidCallback: '실제 Android 콜백 여부'
+                    }[key] || key}</dt>
+                    <dd className="break-all leading-5">{
+                      key === 'postTime' ? `${dateFormat.format(value)} ${timeFormat.format(value)}` :
+                      typeof value === 'boolean' ? value ? '예' : '아니요' :
+                      key === 'permission' ? value === 'notification' ? '알림 접근' : '다른 앱 위에 표시' :
+                      String(value)
+                    }</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-4 rounded-lg bg-paper p-3 text-[11px] leading-5 text-muted">식별 값과 콜백은 웹 시연용입니다. 실제 Android 수집 결과와 혼용하지 마세요.</p>
+            </Modal>
+          )}
+
+          <div role="status" aria-live="polite" aria-atomic="true"
+            className={`pointer-events-none fixed bottom-5 left-1/2 z-[60] w-max max-w-[calc(100%-32px)] -translate-x-1/2 rounded-xl bg-ink px-5 py-3 text-center text-xs leading-5 text-white shadow-lg transition-opacity ${toast ? 'opacity-100' : 'opacity-0'}`}>
+            {toast}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

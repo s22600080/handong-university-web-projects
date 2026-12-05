@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAW-CORE</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --bg: #ffffff;
+    --bg2: #f7f7f7;
+    --bg3: #f0f0f0;
+    --border: #e5e5e5;
+    --border2: #d0d0d0;
+    --text: #111111;
+    --text2: #555555;
+    --text3: #999999;
+    --text4: #bbbbbb;
+    --accent: #0052ff;
+    --accent-bg: #f0f5ff;
+    --accent2: #00c896;
+    --red: #ff3b3b;
+    --orange: #ff6b35;
+    --yellow: #f5a623;
+    --tag-job: #0052ff;
+    --tag-scholar: #00aa78;
+    --tag-benefit: #e05a00;
+    --tag-notice: #888888;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── TOP BAR ── */
+  .topbar {
+    height: 46px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+  .logo {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+  }
+  .logo em { color: var(--border2); font-style: normal; }
+  .topbar-divider { width: 1px; height: 18px; background: var(--border); }
+  .topbar-stat { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text3); }
+  .topbar-stat b { color: var(--text2); font-weight: 500; }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .sync-btn {
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--accent);
+    background: var(--accent-bg); border: 1px solid #ccdaff; padding: 5px 12px;
+    cursor: pointer; letter-spacing: 0.04em; transition: all 0.15s;
+  }
+  .sync-btn:hover { background: var(--accent); color: white; border-color: var(--accent); }
+  .new-badge {
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px; background: var(--red);
+    color: white; padding: 2px 7px; font-weight: 600; border-radius: 2px;
+  }
+
+  /* ── 4-COLUMN LAYOUT ── */
+  .main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 218px 274px 1fr 314px;
+    overflow: hidden;
+  }
+
+  /* ═══════════════════════
+     COL 1: MY PROFILE
+  ═══════════════════════ */
+  .profile-panel {
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 13px 14px 10px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .panel-label {
+    font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: var(--text4);
+    letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 1px;
+  }
+  .panel-title { font-size: 13px; font-weight: 600; color: var(--text); }
+
+  .profile-body {
+    flex: 1; overflow-y: auto; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 14px;
+    scrollbar-width: thin; scrollbar-color: var(--border2) transparent;
+  }
+  .profile-section { display: flex; flex-direction: column; gap: 7px; }
+  .profile-section-label {
+    font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: var(--text4);
+    letter-spacing: 0.14em; text-transform: uppercase;
+    padding-bottom: 5px; border-bottom: 1px solid var(--border);
+  }
+  .profile-field { display: flex; flex-direction: column; gap: 3px; }
+  .field-label { font-size: 10.5px; color: var(--text3); }
+  .field-input, .field-select {
+    font-family: 'Noto Sans KR', sans-serif; font-size: 12px;
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 5px 8px; outline: none; width: 100%; transition: border-color 0.15s;
+  }
+  .field-input:focus, .field-select:focus { border-color: var(--accent); }
+  .field-select {
+    cursor: pointer; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23999'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 8px center; background-color: var(--bg);
+  }
+
+  .checkbox-group { display: flex; flex-direction: column; gap: 3px; }
+  .checkbox-item {
+    display: flex; align-items: center; gap: 7px; font-size: 12px;
+    color: var(--text2); cursor: pointer; padding: 2px 0;
+  }
+  .checkbox-item input[type="checkbox"] { width: 13px; height: 13px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+
+  .tags-input-wrap {
+    background: var(--bg); border: 1px solid var(--border);
+    padding: 5px 7px; display: flex; flex-wrap: wrap; gap: 4px;
+    min-height: 32px; cursor: text;
+  }
+  .tags-input-wrap:focus-within { border-color: var(--accent); }
+  .tag-chip {
+    font-size: 11px; background: var(--accent-bg); color: var(--accent);
+    border: 1px solid #ccdaff; padding: 1px 6px; display: flex;
+    align-items: center; gap: 4px; border-radius: 2px;
+  }
+  .tag-chip button { background: none; border: none; cursor: pointer; color: var(--accent); font-size: 12px; padding: 0; line-height: 1; }
+  .tag-chip button:hover { color: var(--red); }
+  .tag-input-field {
+    border: none; outline: none; background: transparent;
+    font-size: 12px; color: var(--text); min-width: 60px; flex: 1;
+    font-family: 'Noto Sans KR', sans-serif;
+  }
+  .tag-input-field::placeholder { color: var(--text4); }
+
+  /* ═══════════════════════
+     COL 2: FEED
+  ═══════════════════════ */
+  .feed {
+    background: var(--bg);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .feed-header {
+    padding: 11px 14px 9px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .feed-top-row {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
+  }
+  .sort-toggle {
+    font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: var(--text3);
+    background: none; border: 1px solid var(--border); padding: 3px 8px;
+    cursor: pointer; transition: all 0.15s; letter-spacing: 0.04em; white-space: nowrap;
+  }
+  .sort-toggle.on { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+
+  .filter-tabs { display: flex; gap: 3px; flex-wrap: wrap; }
+  .filter-tab {
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px; padding: 3px 8px;
+    border: 1px solid var(--border); background: transparent; color: var(--text3);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .filter-tab.active { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+  .filter-tab:hover:not(.active) { color: var(--text2); border-color: var(--border2); }
+
+  .feed-list { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+
+  .feed-item {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    cursor: pointer; transition: background 0.1s; position: relative;
+  }
+  .feed-item:hover { background: var(--bg2); }
+  .feed-item.active { background: var(--accent-bg); border-left: 2px solid var(--accent); padding-left: 12px; }
+
+  .item-row1 { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+  .item-tag {
+    font-family: 'IBM Plex Mono', monospace; font-size: 9px;
+    padding: 1px 6px; font-weight: 600; letter-spacing: 0.05em; border-radius: 2px;
+  }
+  .item-tag.job { background: #e8f0ff; color: var(--tag-job); }
+  .item-tag.scholar { background: #e6faf5; color: var(--tag-scholar); }
+  .item-tag.benefit { background: #fff2ec; color: var(--tag-benefit); }
+  .item-tag.notice { background: var(--bg3); color: var(--tag-notice); }
+  .item-time { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text4); margin-left: auto; }
+
+  /* match score */
+  .match-score { display: flex; align-items: center; gap: 3px; }
+  .match-dots { display: flex; gap: 2px; }
+  .match-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--border2); }
+  .match-dot.h { background: var(--accent); }
+  .match-dot.m { background: var(--yellow); }
+  .score-text-h { font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--accent); font-weight:600; }
+  .score-text-m { font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--yellow); font-weight:600; }
+  .score-text-l { font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text4); }
+
+  .item-title {
+    font-size: 12.5px; line-height: 1.45; margin-bottom: 3px;
+    color: var(--text); font-weight: 500;
+  }
+  .feed-item:not(.unread) .item-title { color: var(--text2); font-weight: 400; }
+  .item-source { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text4); }
+
+  .match-reasons { display: flex; gap: 3px; flex-wrap: wrap; margin: 3px 0; }
+  .reason-chip { font-size: 10px; padding: 1px 5px; background: var(--bg3); color: var(--text3); border-radius: 2px; }
+  .reason-chip.hit { background: #e8f0ff; color: var(--accent); }
+
+  .unread-dot {
+    width: 5px; height: 5px; background: var(--red); border-radius: 50%;
+    position: absolute; right: 10px; top: 13px;
+  }
+
+  /* ═══════════════════════
+     COL 3: VIEWER
+  ═══════════════════════ */
+  .viewer {
+    background: var(--bg); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .viewer-header { padding: 15px 22px 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .viewer-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+  .viewer-tag { font-family:'IBM Plex Mono',monospace; font-size:10px; padding:2px 7px; font-weight:600; border-radius:2px; }
+  .viewer-source { font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--text3); }
+  .viewer-link { font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--accent); margin-left:auto; text-decoration:none; }
+  .viewer-link:hover { text-decoration: underline; }
+  .viewer-title { font-size:17px; font-weight:700; line-height:1.35; margin-bottom:7px; color:var(--text); }
+  .viewer-meta-row { display:flex; gap:16px; }
+  .viewer-meta { font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text3); }
+  .viewer-meta b { color:var(--text2); }
+
+  .match-summary {
+    margin-top: 10px; padding: 9px 12px;
+    display: flex; align-items: center; gap: 10px;
+    border: 1px solid var(--border);
+  }
+  .match-summary.high { background: var(--accent-bg); border-color: #ccdaff; }
+  .match-summary.mid { background: #fffbf0; border-color: #ffe0a0; }
+  .match-summary.low { background: var(--bg2); border-color: var(--border); }
+  .match-score-big { font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:700; line-height:1; }
+  .match-summary.high .match-score-big { color: var(--accent); }
+  .match-summary.mid .match-score-big { color: var(--yellow); }
+  .match-summary.low .match-score-big { color: var(--text3); }
+  .match-summary-text { font-size:11px; }
+  .match-summary-title { font-weight:600; margin-bottom:2px; }
+  .match-summary.high .match-summary-title { color: var(--accent); }
+  .match-summary.mid .match-summary-title { color: var(--yellow); }
+  .match-summary.low .match-summary-title { color: var(--text3); }
+  .match-summary-reasons { color: var(--text2); font-size:11px; }
+  .match-summary-reasons b { color: var(--accent); }
+
+  .viewer-body {
+    flex: 1; overflow-y: auto; padding: 20px 22px;
+    scrollbar-width: thin; scrollbar-color: var(--border2) transparent;
+  }
+  .raw-content { font-size: 13.5px; line-height: 1.85; color: var(--text2); }
+  .raw-content .section-label {
+    font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--text4);
+    letter-spacing:0.16em; text-transform:uppercase;
+    margin:22px 0 8px; padding-bottom:5px; border-bottom:1px solid var(--border);
+  }
+  .raw-content .highlight-row {
+    background:var(--bg2); border-left:3px solid var(--accent);
+    padding:7px 12px; margin:6px 0; font-size:13px;
+  }
+  .raw-content .highlight-row b { color: var(--text); }
+  .raw-content p { margin-bottom: 10px; }
+  .raw-content ul { padding-left: 18px; margin-bottom: 10px; }
+  .raw-content li { margin-bottom: 5px; }
+  .clickable-term { color:var(--accent); border-bottom:1px dashed var(--accent); cursor:pointer; }
+  .clickable-term:hover { opacity: 0.7; }
+
+  .viewer-empty {
+    flex:1; display:flex; align-items:center; justify-content:center;
+    flex-direction:column; gap:8px; color:var(--text4);
+  }
+  .viewer-empty .big-label {
+    font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.18em; text-transform:uppercase;
+  }
+
+  /* ═══════════════════════
+     COL 4: AI CHAT
+  ═══════════════════════ */
+  .chat {
+    background: var(--bg2);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .chat-header { padding: 12px 14px 9px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .chat-context { font-size:11px; color:var(--text3); margin-top:2px; }
+  .chat-context span { color:var(--accent); font-weight:500; }
+  .chat-body {
+    flex:1; overflow-y:auto; padding:14px;
+    display:flex; flex-direction:column; gap:10px;
+    scrollbar-width:thin; scrollbar-color:var(--border2) transparent;
+  }
+  .chat-empty {
+    flex:1; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:6px; color:var(--text4); padding:20px; text-align:center;
+  }
+  .chat-empty p { font-size:12px; line-height:1.6; }
+  .chat-empty .hint { font-family:'IBM Plex Mono',monospace; font-size:10px; margin-top:6px; }
+  .msg { display:flex; flex-direction:column; gap:2px; animation:fadeUp 0.2s ease; }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(4px); } to { opacity:1; } }
+  .msg-role { font-family:'IBM Plex Mono',monospace; font-size:9px; letter-spacing:0.1em; text-transform:uppercase; }
+  .msg.user .msg-role { color:var(--accent); }
+  .msg.ai .msg-role { color:var(--accent2); }
+  .msg-bubble { font-size:12.5px; line-height:1.65; padding:8px 10px; border:1px solid var(--border); }
+  .msg.user .msg-bubble { background:var(--bg); color:var(--text); }
+  .msg.ai .msg-bubble { background:white; color:var(--text2); }
+  .msg.ai .msg-bubble b { color:var(--accent); }
+  .typing-indicator { display:flex; gap:4px; align-items:center; padding:8px 10px; }
+  .typing-dot { width:6px; height:6px; background:var(--accent2); border-radius:50%; animation:blink 1.2s infinite; }
+  .typing-dot:nth-child(2) { animation-delay:0.2s; }
+  .typing-dot:nth-child(3) { animation-delay:0.4s; }
+  @keyframes blink { 0%,100%{opacity:0.2}50%{opacity:1} }
+
+  .quick-questions { padding:0 14px 8px; display:flex; flex-direction:column; gap:4px; }
+  .quick-q {
+    font-size:11.5px; color:var(--text2); padding:6px 9px;
+    border:1px solid var(--border); cursor:pointer; transition:all 0.15s;
+    background:var(--bg); text-align:left; font-family:'Noto Sans KR',sans-serif;
+  }
+  .quick-q:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-bg); }
+
+  .chat-input-area {
+    padding:10px 14px 12px; border-top:1px solid var(--border);
+    flex-shrink:0; display:flex; gap:8px;
+  }
+  .chat-input {
+    flex:1; background:var(--bg); border:1px solid var(--border);
+    color:var(--text); font-family:'Noto Sans KR',sans-serif; font-size:12px;
+    padding:8px 10px; resize:none; outline:none; height:36px;
+  }
+  .chat-input:focus { border-color:var(--accent); }
+  .chat-input::placeholder { color:var(--text4); }
+  .send-btn {
+    font-family:'IBM Plex Mono',monospace; font-size:11px;
+    background:var(--accent); color:white; border:none;
+    padding:0 12px; cursor:pointer; font-weight:600; transition:opacity 0.15s;
+  }
+  .send-btn:hover { opacity:0.85; }
+
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border2); }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">RAW<em>—</em>CORE</div>
+  <div class="topbar-divider"></div>
+  <div class="topbar-stat">총 <b>47</b>건</div>
+  <div class="topbar-stat">미열람 <b>12</b>건</div>
+  <div class="topbar-stat">마지막 동기화 <b>3분 전</b></div>
+  <div class="topbar-right">
+    <div class="new-badge">NEW 3</div>
+    <button class="sync-btn" onclick="simulateSync()">⟳ SYNC</button>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- ── COL 1: MY PROFILE ── -->
+  <div class="profile-panel">
+    <div class="panel-header">
+      <div class="panel-label">// My Profile</div>
+      <div class="panel-title">내 조건 설정</div>
+    </div>
+    <div class="profile-body">
+
+      <div class="profile-section">
+        <div class="profile-section-label">기본 정보</div>
+        <div class="profile-field">
+          <div class="field-label">학년</div>
+          <select class="field-select" id="p_grade" onchange="applyProfile()">
+            <option value="">선택</option>
+            <option value="1">1학년</option>
+            <option value="2">2학년</option>
+            <option value="3" selected>3학년</option>
+            <option value="4">4학년</option>
+            <option value="grad">대학원생</option>
+          </select>
+        </div>
+        <div class="profile-field">
+          <div class="field-label">전공</div>
+          <input class="field-input" id="p_major" placeholder="예: 컴퓨터공학" value="컴퓨터공학" oninput="applyProfile()">
+        </div>
+        <div class="profile-field">
+          <div class="field-label">GPA (4.5 만점)</div>
+          <input class="field-input" id="p_gpa" placeholder="예: 3.8" value="3.8" oninput="applyProfile()">
+        </div>
+        <div class="profile-field">
+          <div class="field-label">소득분위</div>
+          <select class="field-select" id="p_income" onchange="applyProfile()">
+            <option value="">모름/미입력</option>
+            <option value="1">1구간</option><option value="2">2구간</option>
+            <option value="3">3구간</option><option value="4" selected>4구간</option>
+            <option value="5">5구간</option><option value="6">6구간</option>
+            <option value="7">7구간</option><option value="8">8구간</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="profile-section">
+        <div class="profile-section-label">관심 직군</div>
+        <div class="checkbox-group">
+          <label class="checkbox-item"><input type="checkbox" id="j_backend" checked onchange="applyProfile()"> 서버/백엔드</label>
+          <label class="checkbox-item"><input type="checkbox" id="j_ai" checked onchange="applyProfile()"> AI/ML</label>
+          <label class="checkbox-item"><input type="checkbox" id="j_frontend" onchange="applyProfile()"> 프론트엔드</label>
+          <label class="checkbox-item"><input type="checkbox" id="j_mobile" onchange="applyProfile()"> 모바일</label>
+          <label class="checkbox-item"><input type="checkbox" id="j_data" onchange="applyProfile()"> 데이터 분석</label>
+        </div>
+      </div>
+
+      <div class="profile-section">
+        <div class="profile-section-label">보유 기술스택</div>
+        <div class="tags-input-wrap" id="skillTagsWrap" onclick="document.getElementById('skillTagInput').focus()">
+          <div class="tag-chip">Python <button onclick="removeTag(this)">×</button></div>
+          <div class="tag-chip">PyTorch <button onclick="removeTag(this)">×</button></div>
+          <div class="tag-chip">Java <button onclick="removeTag(this)">×</button></div>
+          <input class="tag-input-field" id="skillTagInput" placeholder="추가..." onkeydown="addTag(event,'skillTagsWrap','skillTagInput')">
+        </div>
+      </div>
+
+      <div class="profile-section">
+        <div class="profile-section-label">관심 혜택 유형</div>
+        <div class="checkbox-group">
+          <label class="checkbox-item"><input type="checkbox" id="b_transport" checked onchange="applyProfile()"> 교통</label>
+          <label class="checkbox-item"><input type="checkbox" id="b_food" onchange="applyProfile()"> 식비</label>
+          <label class="checkbox-item"><input type="checkbox" id="b_sw" checked onchange="applyProfile()"> SW/구독</label>
+          <label class="checkbox-item"><input type="checkbox" id="b_culture" onchange="applyProfile()"> 문화/여가</label>
+        </div>
+      </div>
+
+      <div class="profile-section">
+        <div class="profile-section-label">키워드</div>
+        <div class="tags-input-wrap" id="kwTagsWrap" onclick="document.getElementById('kwTagInput').focus()">
+          <div class="tag-chip">인턴십 <button onclick="removeTag(this)">×</button></div>
+          <input class="tag-input-field" id="kwTagInput" placeholder="추가..." onkeydown="addTag(event,'kwTagsWrap','kwTagInput')">
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── COL 2: FEED ── -->
+  <div class="feed">
+    <div class="feed-header">
+      <div class="feed-top-row">
+        <div class="panel-label" style="margin:0">// FEED</div>
+        <button class="sort-toggle on" id="sortBtn" onclick="toggleSort()">▲ 조건 맞춤 정렬</button>
+      </div>
+      <div class="filter-tabs">
+        <button class="filter-tab active" onclick="filterFeed(this,'all')">전체</button>
+        <button class="filter-tab" onclick="filterFeed(this,'job')">취업</button>
+        <button class="filter-tab" onclick="filterFeed(this,'scholar')">장학</button>
+        <button class="filter-tab" onclick="filterFeed(this,'benefit')">혜택</button>
+        <button class="filter-tab" onclick="filterFeed(this,'notice')">학사</button>
+      </div>
+    </div>
+    <div class="feed-list" id="feedList"></div>
+  </div>
+
+  <!-- ── COL 3: VIEWER ── -->
+  <div class="viewer">
+    <div class="viewer-empty" id="viewerEmpty">
+      <div style="font-size:28px;opacity:0.12">▣</div>
+      <div class="big-label">공고를 선택하세요</div>
+      <div style="font-size:11px;margin-top:4px;color:var(--text4)">원문이 그대로 표시됩니다</div>
+    </div>
+    <div id="viewerContent" style="display:none;flex-direction:column;height:100%;overflow:hidden;flex:1"></div>
+  </div>
+
+  <!-- ── COL 4: AI CHAT ── -->
+  <div class="chat">
+    <div class="chat-header">
+      <div class="panel-label">// AI Context Chat</div>
+      <div class="chat-context" id="chatContext">공고 미선택 — <span>대기 중</span></div>
+    </div>
+    <div class="chat-body" id="chatBody">
+      <div class="chat-empty">
+        <div style="font-size:24px;opacity:0.15">◈</div>
+        <p>공고를 선택하면<br>AI가 활성화됩니다</p>
+        <div class="hint">원문 기반 1:1 질의응답</div>
+      </div>
+    </div>
+    <div class="quick-questions" id="quickQuestions" style="display:none"></div>
+    <div class="chat-input-area">
+      <textarea class="chat-input" id="chatInput" placeholder="이 공고에 대해 질문하세요..." disabled
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage();}"></textarea>
+      <button class="send-btn" onclick="sendMessage()">전송</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ══ DATA ══ */
+const FEED_DATA = [
+  { id:1, category:'job', unread:true, title:'[카카오] 2025 하반기 개발 인턴십 공개채용', source:'채용플랫폼 · 잡코리아', time:'09:12', tag:'취업', tagClass:'job',
+    fullTitle:'[카카오] 2025 하반기 개발 인턴십 공개채용',
+    mf:{ grades:['1','2','3','4'], minGpa:0, maxIncome:99, jobs:['backend','ai','frontend','mobile'], skills:['python','java','pytorch'], kws:['인턴십'] },
+    body:`<div class="section-label">모집 개요</div>
+    <div class="highlight-row"><b>지원 기간:</b> 2025.08.01 ~ 2025.08.31 (23:59 마감)</div>
+    <div class="highlight-row"><b>근무 기간:</b> 2025.10.01 ~ 2025.12.31 (3개월)</div>
+    <div class="highlight-row"><b>모집 직군:</b> 서버/백엔드, iOS, Android, AI/ML</div>
+    <div class="section-label">자격 요건</div><ul>
+      <li>2026년 2월 이전 졸업 예정자 또는 기졸업자</li>
+      <li>학년 제한 없음 (재학 중인 경우 지도교수 확인서 필요)</li>
+    </ul><div class="section-label">우대 사항</div><ul>
+      <li><span class="clickable-term" onclick="explainTerm('CI/CD')">CI/CD</span> 파이프라인 구축 경험자</li>
+      <li><span class="clickable-term" onclick="explainTerm('MSA')">MSA</span> 아키텍처 설계 경험자</li>
+    </ul><div class="section-label">전형 절차</div>
+    <p>서류 → 코딩 테스트 → 1차 기술 면접 → 2차 컬처핏 면접 → 최종 합격</p>`,
+    quickQs:['3학년도 지원 가능한가요?','CI/CD가 뭔가요?','코딩테스트 언어 제한 있나요?'] },
+
+  { id:2, category:'scholar', unread:true, title:'2025년도 2학기 국가장학금 I유형 신청 안내', source:'한국장학재단 · 학교 공지', time:'08:45', tag:'장학', tagClass:'scholar',
+    fullTitle:'2025년도 2학기 국가장학금 I유형 신청 안내',
+    mf:{ grades:['1','2','3','4'], minGpa:0, maxIncome:8, jobs:[], skills:[], kws:['장학'] },
+    body:`<div class="section-label">신청 기간</div>
+    <div class="highlight-row"><b>1차:</b> 2025.05.21 ~ 2025.06.09 18:00</div>
+    <div class="highlight-row"><b>2차:</b> 2025.07.22 ~ 2025.08.11 18:00 (감액)</div>
+    <div class="section-label">지원 자격</div><ul>
+      <li>국내 대학교 재학 중인 학생</li>
+      <li><span class="clickable-term" onclick="explainTerm('소득분위')">소득분위</span> 8구간 이하</li>
+      <li>직전 학기 12학점 이상 + <span class="clickable-term" onclick="explainTerm('성적기준')">성적 기준</span> 충족</li>
+    </ul><div class="section-label">지원 금액 (연간)</div><ul>
+      <li>1~3구간: 최대 520만원</li><li>4~6구간: 최대 390만원</li><li>7~8구간: 최대 350만원</li>
+    </ul>`,
+    quickQs:['1학년도 신청 가능한가요?','소득분위는 어떻게 확인하나요?','성적 기준이 몇 점인가요?'] },
+
+  { id:3, category:'benefit', unread:true, title:'대학생 교통카드 최대 53% 할인 — 알뜰교통카드 Plus', source:'국토교통부 · 대학생혜택.kr', time:'어제', tag:'혜택', tagClass:'benefit',
+    fullTitle:'대학생 교통카드 최대 53% 할인 — 알뜰교통카드 Plus',
+    mf:{ grades:['1','2','3','4','grad'], minGpa:0, maxIncome:99, jobs:[], skills:[], kws:['교통','할인'] },
+    body:`<div class="section-label">제도 개요</div>
+    <p>대중교통 이용 시 도보·자전거 이동 거리에 비례해 마일리지를 적립하고, 카드사 추가 할인으로 최대 53% 절감합니다.</p>
+    <div class="highlight-row"><b>신청 자격:</b> 만 19세 이상 ~ 만 39세 이하</div>
+    <div class="highlight-row"><b>월 최대 혜택:</b> 66,000원 절감</div>
+    <div class="section-label">신청 방법</div>
+    <p>알뜰교통카드 앱 다운로드 → 카드 신청 (신한·우리·하나·광주은행) → 앱 연동 후 사용</p>`,
+    quickQs:['앱 없이도 사용 가능한가요?','기숙사 거주자도 혜택받나요?','카드사 어디가 제일 좋아요?'] },
+
+  { id:4, category:'job', unread:false, title:'[네이버] 2025 테크 챌린지 — AI 트랙', source:'네이버 채용 공식', time:'어제', tag:'취업', tagClass:'job',
+    fullTitle:'[네이버] 2025 테크 챌린지 — AI 트랙',
+    mf:{ grades:['1','2','3','4','grad'], minGpa:0, maxIncome:99, jobs:['ai','backend'], skills:['python','pytorch'], kws:['인턴십','AI'] },
+    body:`<div class="section-label">프로그램 개요</div>
+    <p>네이버 AI 기술을 현직자와 함께 4주간 경험하는 인턴십입니다.</p>
+    <div class="highlight-row"><b>기간:</b> 2025.09.01 ~ 2025.09.26</div>
+    <div class="highlight-row"><b>대상:</b> 학부생 / 석·박사 재학생 전체</div>
+    <div class="section-label">기술 스택</div><ul>
+      <li><span class="clickable-term" onclick="explainTerm('PyTorch')">PyTorch</span> 또는 TensorFlow 실사용 경험</li>
+      <li><span class="clickable-term" onclick="explainTerm('LLM Fine-tuning')">LLM Fine-tuning</span> 경험자 우대</li>
+    </ul>`,
+    quickQs:['비AI 전공도 지원 가능한가요?','PyTorch 초급이면 힘든가요?','결과물 공개 가능한가요?'] },
+
+  { id:5, category:'notice', unread:false, title:'2025-2 수강신청 일정 및 유의사항 공지', source:'학교 포털 · 학사지원팀', time:'2일 전', tag:'학사', tagClass:'notice',
+    fullTitle:'2025-2학기 수강신청 일정 및 유의사항 공지',
+    mf:{ grades:['1','2','3','4','grad'], minGpa:0, maxIncome:99, jobs:[], skills:[], kws:[] },
+    body:`<div class="section-label">수강신청 일정</div>
+    <div class="highlight-row"><b>예비수강신청:</b> 2025.07.14 10:00 ~ 07.15 17:00</div>
+    <div class="highlight-row"><b>본수강신청:</b> 2025.07.21 09:00 ~ 07.22 18:00</div>
+    <div class="highlight-row"><b>수강변경:</b> 2025.08.25 ~ 08.26</div>
+    <div class="section-label">유의사항</div><ul>
+      <li>최대 수강 학점: 21학점 (성적우수자 24학점)</li>
+      <li>동일 과목 중복 수강 불가</li><li>선수과목 미이수 시 자동 취소</li>
+    </ul>`,
+    quickQs:['선수과목 확인 어디서 해요?','21학점 초과 신청되면 어떻게 되나요?'] },
+
+  { id:6, category:'scholar', unread:false, title:'교내 우수장학금 2학기 신청 — 성적 3.5 이상', source:'학교 포털 · 장학팀', time:'3일 전', tag:'장학', tagClass:'scholar',
+    fullTitle:'2025-2학기 교내 우수장학금 신청 안내',
+    mf:{ grades:['1','2','3','4'], minGpa:3.5, maxIncome:99, jobs:[], skills:[], kws:['장학'] },
+    body:`<div class="section-label">신청 자격</div><ul>
+      <li>직전 학기 <span class="clickable-term" onclick="explainTerm('GPA 4.5 환산')">평점 3.5 이상</span> (4.5 만점 기준)</li>
+      <li>해당 학기 12학점 이상 수강 예정자</li>
+      <li>타 교내 장학금 중복 수혜 불가</li>
+    </ul>
+    <div class="highlight-row"><b>금액:</b> 등록금의 50% (약 180만원)</div>
+    <div class="highlight-row"><b>신청 기간:</b> 2025.08.18 ~ 2025.08.22</div>`,
+    quickQs:['국가장학금과 중복 가능한가요?','편입생도 신청 가능한가요?'] }
+];
+
+const AI_RESPONSES = {
+  '3학년도 지원 가능한가요?': '네, 가능합니다. 공고 원문에 <b>"학년 제한 없음"</b>이라고 명시되어 있습니다. 재학 중인 경우 <b>지도교수 확인서</b>가 필요하니 미리 준비해두세요.',
+  'CI/CD가 뭔가요?': '<b>CI/CD</b>는 Continuous Integration / Continuous Deployment의 약자입니다. 코드 변경사항을 자동으로 테스트하고 서버에 배포하는 파이프라인입니다.',
+  'CI/CD': '<b>CI/CD</b>는 GitHub Actions, Jenkins 등의 도구를 사용해 코드 변경 시 자동으로 빌드·테스트·배포가 이루어지는 파이프라인입니다.',
+  'MSA': '<b>MSA(Microservice Architecture)</b>는 하나의 큰 앱을 독립적인 소규모 서비스로 분리하는 설계 방식입니다. 카카오·네이버 등에서 주로 씁니다.',
+  '소득분위': '<b>소득분위</b>는 가구 소득·재산 기준으로 전국 가구를 10구간으로 나눈 것입니다. 한국장학재단 홈페이지 모의계산기로 사전 확인 가능합니다.',
+  '성적기준': '직전 학기 <b>12학점 이상 + 80점(B학점) 이상</b>이면 됩니다. 신입생 1학기·장애인은 면제입니다.',
+  'GPA 4.5 환산': '4.5 만점 기준 3.5는 100점으로 약 <b>77~80점</b> 수준입니다.',
+  'PyTorch': '<b>PyTorch</b>는 Meta가 개발한 딥러닝 프레임워크입니다. Python 문법이 직관적이어서 연구·산업 현장 모두에서 널리 쓰입니다.',
+  'LLM Fine-tuning': '<b>LLM Fine-tuning</b>은 GPT·LLaMA 등을 특정 도메인에 맞게 추가 학습시키는 과정입니다. LoRA, PEFT 같은 경량 기법이 많이 활용됩니다.',
+  '1학년도 신청 가능한가요?': '네, 재학생 전체가 대상이며 학년 제한은 없습니다. 1학기 신입생은 성적 기준도 면제됩니다.',
+  '소득분위는 어떻게 확인하나요?': '한국장학재단 홈페이지 → 장학금 → <b>소득분위 모의계산</b>에서 확인하세요.',
+  '성적 기준이 몇 점인가요?': '직전 학기 <b>80점(B학점) 이상</b>이면 됩니다. 신입생 1학기는 면제입니다.'
+};
+
+/* ══ STATE ══ */
+let currentItem = null;
+let currentFilter = 'all';
+let sortByMatch = true;
+let isAiTyping = false;
+
+/* ══ PROFILE ══ */
+function getProfile() {
+  return {
+    grade: document.getElementById('p_grade').value,
+    gpa: parseFloat(document.getElementById('p_gpa').value) || 0,
+    income: parseInt(document.getElementById('p_income').value) || 99,
+    jobs: ['backend','ai','frontend','mobile','data'].filter(j => document.getElementById('j_'+j)?.checked),
+    skills: [...document.querySelectorAll('#skillTagsWrap .tag-chip')].map(c => c.textContent.replace('×','').trim().toLowerCase()),
+    kws: [...document.querySelectorAll('#kwTagsWrap .tag-chip')].map(c => c.textContent.replace('×','').trim())
+  };
+}
+
+function computeScore(item) {
+  const p = getProfile();
+  const f = item.mf;
+  if (item.category === 'notice') return { score:30, reasons:[{label:'학사 필수공지',hit:true}] };
+  let score = 0, reasons = [];
+
+  if (f.grades && f.grades.includes(p.grade)) { score+=25; reasons.push({label: p.grade+'학년 가능',hit:true}); }
+  else if (f.grades && f.grades.length) { reasons.push({label:'학년 조건 확인',hit:false}); }
+
+  if (f.minGpa > 0) {
+    if (p.gpa >= f.minGpa) { score+=20; reasons.push({label:`GPA ${f.minGpa}↑ 충족`,hit:true}); }
+    else { score-=15; reasons.push({label:`GPA ${f.minGpa} 미달`,hit:false}); }
+  }
+
+  if (f.maxIncome < 99) {
+    if (p.income <= f.maxIncome) { score+=20; reasons.push({label:`소득 ${p.income}구간 해당`,hit:true}); }
+    else { score-=10; reasons.push({label:'소득 조건 초과',hit:false}); }
+  }
+
+  if (f.jobs && f.jobs.length) {
+    const ov = f.jobs.filter(j => p.jobs.includes(j));
+    if (ov.length) { score+=ov.length*15; reasons.push({label:'관심 직군 일치',hit:true}); }
+    else reasons.push({label:'직군 미일치',hit:false});
+  }
+
+  if (f.skills && f.skills.length) {
+    const ov = f.skills.filter(s => p.skills.some(ps=>ps.includes(s)||s.includes(ps)));
+    if (ov.length) { score+=ov.length*10; reasons.push({label:`스킬 ${ov.length}개 보유`,hit:true}); }
+  }
+
+  if (f.kws && f.kws.length) {
+    const ov = f.kws.filter(k => p.kws.some(pk=>pk.includes(k)||k.includes(pk)));
+    if (ov.length) { score+=ov.length*8; reasons.push({label:'키워드 매칭',hit:true}); }
+  }
+
+  return { score: Math.max(0, Math.min(100, score)), reasons };
+}
+
+function scoreLevel(s) { return s>=70?'h':s>=38?'m':'l'; }
+
+function dotsHtml(s) {
+  const lv = scoreLevel(s);
+  const fill = lv==='h'?3:lv==='m'?2:1;
+  let d = '<div class="match-dots">';
+  for(let i=0;i<3;i++) d+=`<div class="match-dot ${i<fill?lv:''}"></div>`;
+  d+='</div>';
+  const label = lv==='h'?'높음':lv==='m'?'보통':'낮음';
+  return d+`<span class="score-text-${lv}">${label}</span>`;
+}
+
+/* ══ FEED ══ */
+function applyProfile() { renderFeed(); if(currentItem) renderViewer(currentItem); }
+
+function renderFeed() {
+  let items = (currentFilter==='all'?[...FEED_DATA]:FEED_DATA.filter(d=>d.category===currentFilter))
+    .map(item => ({...item, _s: computeScore(item)}));
+  if (sortByMatch) items.sort((a,b)=>b._s.score-a._s.score);
+  document.getElementById('feedList').innerHTML = items.map(item=>{
+    const {score,reasons} = item._s;
+    const chips = reasons.slice(0,3).map(r=>`<span class="reason-chip ${r.hit?'hit':''}">${r.label}</span>`).join('');
+    return `<div class="feed-item ${item.unread?'unread':''} ${currentItem&&currentItem.id===item.id?'active':''}" onclick="selectItem(${item.id})">
+      <div class="item-row1">
+        <span class="item-tag ${item.tagClass}">${item.tag}</span>
+        <div class="match-score">${dotsHtml(score)}</div>
+        <span class="item-time">${item.time}</span>
+      </div>
+      <div class="item-title">${item.title}</div>
+      <div class="match-reasons">${chips}</div>
+      <div class="item-source">${item.source}</div>
+      ${item.unread?'<div class="unread-dot"></div>':''}
+    </div>`;
+  }).join('');
+}
+
+function filterFeed(btn,cat) {
+  document.querySelectorAll('.filter-tab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active'); currentFilter=cat; renderFeed();
+}
+
+function toggleSort() {
+  sortByMatch=!sortByMatch;
+  const btn=document.getElementById('sortBtn');
+  btn.textContent=sortByMatch?'▲ 조건 맞춤 정렬':'↓ 시간순 정렬';
+  btn.classList.toggle('on',sortByMatch); renderFeed();
+}
+
+/* ══ VIEWER ══ */
+function selectItem(id) {
+  const item=FEED_DATA.find(d=>d.id===id); if(!item) return;
+  item.unread=false; currentItem=item;
+  isAiTyping=false; renderFeed(); renderViewer(item); resetChat(item);
+}
+
+function renderViewer(item) {
+  document.getElementById('viewerEmpty').style.display='none';
+  const vc=document.getElementById('viewerContent');
+  vc.style.display='flex';
+  const {score,reasons}=computeScore(item);
+  const lv=scoreLevel(score);
+  const lvLabel=lv==='h'?'높음':lv==='m'?'보통':'낮음';
+  const summaryHtml = item.category!=='notice'?`
+    <div class="match-summary ${lv}">
+      <div class="match-score-big">${score}<span style="font-size:12px;font-weight:400;opacity:0.5">점</span></div>
+      <div class="match-summary-text">
+        <div class="match-summary-title">내 조건 매칭도 · ${lvLabel}</div>
+        <div class="match-summary-reasons">${reasons.map(r=>r.hit?`<b>${r.label}</b>`:r.label).join(' &middot; ')}</div>
+      </div>
+    </div>`:'';
+  vc.innerHTML=`
+    <div class="viewer-header">
+      <div class="viewer-nav">
+        <span class="viewer-tag ${item.tagClass} item-tag">${item.tag}</span>
+        <span class="viewer-source">${item.source}</span>
+        <a class="viewer-link" href="#">원본 링크 →</a>
+      </div>
+      <div class="viewer-title">${item.fullTitle}</div>
+      <div class="viewer-meta-row">
+        <div class="viewer-meta">수집 시각 <b>${item.time}</b></div>
+        <div class="viewer-meta">원문 보존 <b style="color:var(--accent)">RAW</b></div>
+      </div>
+      ${summaryHtml}
+    </div>
+    <div class="viewer-body"><div class="raw-content">${item.body}</div></div>`;
+}
+
+/* ══ CHAT ══ */
+function resetChat(item) {
+  document.getElementById('chatContext').innerHTML=`컨텍스트 주입됨 — <span>${item.tag}: ${item.title.slice(0,20)}...</span>`;
+  document.getElementById('chatInput').disabled=false;
+  document.getElementById('chatBody').innerHTML=`<div class="chat-empty" style="padding:10px 0"><div style="font-size:18px;opacity:0.15">◈</div><p style="font-size:11px">원문이 AI에게 전달되었습니다.<br>무엇이든 질문하세요.</p></div>`;
+  const qq=document.getElementById('quickQuestions');
+  qq.style.display='flex';
+  qq.innerHTML=item.quickQs.map(q=>`<button class="quick-q" onclick="askQuick('${q}')">${q}</button>`).join('');
+}
+
+function askQuick(q){document.getElementById('chatInput').value=q;sendMessage();}
+
+function sendMessage() {
+  if(isAiTyping||!currentItem) return;
+  const input=document.getElementById('chatInput');
+  const text=input.value.trim(); if(!text) return;
+  input.value='';
+  const cb=document.getElementById('chatBody');
+  const empty=cb.querySelector('.chat-empty'); if(empty) empty.remove();
+  appendMsg('user',text); showTyping(); isAiTyping=true;
+  setTimeout(()=>{
+    removeTyping();
+    const r=AI_RESPONSES[text]||`원문을 분석했습니다. "<b>${text}</b>"에 대해 — 해당 공고 원문에서 직접 확인해보시는 것을 권장합니다.`;
+    appendMsg('ai',r); isAiTyping=false;
+  },800+Math.random()*600);
+}
+
+function appendMsg(role,text) {
+  const cb=document.getElementById('chatBody');
+  const div=document.createElement('div'); div.className=`msg ${role}`;
+  div.innerHTML=`<div class="msg-role">${role==='user'?'나':'AI'}</div><div class="msg-bubble">${text}</div>`;
+  cb.appendChild(div); cb.scrollTop=cb.scrollHeight;
+}
+
+function showTyping() {
+  const cb=document.getElementById('chatBody');
+  const div=document.createElement('div'); div.id='typingIndicator'; div.className='msg ai';
+  div.innerHTML=`<div class="msg-role">AI</div><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`;
+  cb.appendChild(div); cb.scrollTop=cb.scrollHeight;
+}
+function removeTyping(){const el=document.getElementById('typingIndicator');if(el)el.remove();}
+
+function explainTerm(term){if(!currentItem)return;document.getElementById('chatInput').value=term;sendMessage();}
+
+/* ══ TAGS ══ */
+function addTag(e,wrapId,inputId){
+  if(e.key!=='Enter'&&e.key!==',') return; e.preventDefault();
+  const input=document.getElementById(inputId);
+  const val=input.value.trim().replace(',',''); if(!val) return;
+  const chip=document.createElement('div'); chip.className='tag-chip';
+  chip.innerHTML=`${val} <button onclick="removeTag(this)">×</button>`;
+  document.getElementById(wrapId).insertBefore(chip,input);
+  input.value=''; applyProfile();
+}
+function removeTag(btn){btn.parentElement.remove();applyProfile();}
+
+/* ══ SYNC ══ */
+function simulateSync(){
+  const btn=document.querySelector('.sync-btn');
+  btn.textContent='⟳ 동기화 중...'; btn.style.opacity='0.5';
+  setTimeout(()=>{btn.textContent='⟳ SYNC';btn.style.opacity='1';},1200);
+}
+
+renderFeed();
+</script>
+</body>
+</html>

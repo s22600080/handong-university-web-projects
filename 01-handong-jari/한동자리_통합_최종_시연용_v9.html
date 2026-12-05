@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#173d32">
+  <title>한동자리 · 교내 학습공간 좌석 서비스</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.7/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.577.0"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand:'#173d32', deep:'#1b302b', teal:'#00846d', accent:'#dcf78c',
+            paper:'#f5f7f3', ink:'#20352f', muted:'#64746d', line:'#e0e6de'
+          },
+          fontFamily:{sans:['Pretendard Variable','Pretendard','system-ui','sans-serif']},
+          boxShadow:{soft:'0 4px 24px rgba(25,50,35,.035)'}
+        }
+      }
+    };
+  </script>
+  <style>
+    body{margin:0;letter-spacing:-.025em}
+    button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
+    :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid #00846d;outline-offset:3px}
+    button,a{transition:background-color .15s,color .15s,transform .15s}
+    button:active:not(:disabled){transform:scale(.98)}
+    button:disabled{cursor:not-allowed;opacity:.45}
+    input,select,textarea{min-width:0}
+    .seat-mark::after{content:'';display:block;height:2px;width:15px;margin:3px auto 0;background:currentColor;opacity:.45}
+    .safe-bottom{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+    .only-avail button[data-avail="0"]{opacity:.28;filter:grayscale(.7)}
+    .qr-reader video{border-radius:12px;object-fit:cover}
+    .qr-reader{border:0!important}
+    .mobile-shell{background:#f8faf7}
+    @media(prefers-reduced-motion:reduce){
+      *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+    }
+  .qr-full video{width:100%!important;height:100%!important;object-fit:cover;border-radius:0!important}
+    .qr-full [id^="qr-reader"]{border:0!important}
+    @keyframes qrline{0%,100%{top:4%}50%{top:96%}}.qr-line{animation:qrline 2.4s ease-in-out infinite}
+  </style>
+<style data-weeai-img>
+img[data-img-query]:not([src]){visibility:hidden}
+img[data-img-pending]{background:linear-gradient(90deg,rgba(128,128,128,.14) 25%,rgba(128,128,128,.26) 37%,rgba(128,128,128,.14) 63%);background-size:400% 100%;animation:weeai-img-shimmer 1.4s ease infinite}
+img[data-img-fadein]{animation:weeai-img-fade .35s ease-out}
+@keyframes weeai-img-shimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}
+@keyframes weeai-img-fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){img[data-img-pending],img[data-img-fadein]{animation:none}}
+</style>
+<script data-edit-script="true" data-weeai-img>
+(function(){
+  if (window.__weeaiImg) return; window.__weeaiImg = 1;
+  var MAP = {};
+  var BRIDGE = false;
+  var asked = {};
+  function seed(q){ return String(q || 'fallback').toLowerCase().replace(/[^a-z0-9가-힣]+/g, '-').slice(0, 32) || 'fallback'; }
+  function fallback(q, w, h){ return 'https://picsum.photos/seed/' + encodeURIComponent(seed(q)) + '/' + w + '/' + h; }
+  function box(img){
+    // 배치 크기(offset)를 먼저 — 모션 무대는 화면에 맞추려고 통째로 줄여 그려서 화면상 크기(rect)는 실제의 절반쯤이다
+    var r = img.getBoundingClientRect();
+    var w = img.offsetWidth || Math.round(r.width) || 600, h = img.offsetHeight || Math.round(r.height) || Math.round(w * 2 / 3);
+    return { w: Math.min(Math.max(w * 2, 400), 2000), h: Math.min(Math.max(h * 2, 300), 2000) };
+  }
+  var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  // 검색 응답을 기다리는 동안: 투명 임시 이미지 + 반짝임(깨진 아이콘·대체 문구가 보이지 않게)
+  function hold(img){
+    if (img.getAttribute('data-img-pending')) return;
+    img.setAttribute('data-img-pending', '1');
+    if (!img.getAttribute('src')) img.setAttribute('src', BLANK);
+  }
+  // 진짜 사진이 다 받아지면 반짝임을 끄고 살짝 나타나게 한다
+  function settle(img){
+    img.removeAttribute('data-img-pending');
+    img.setAttribute('data-img-fadein', '1');
+  }
+  function apply(img, hit){
+    if (!hit || !hit.url) return;
+    hold(img);
+    img.addEventListener('load', function onLoad(){ if (img.getAttribute('src') === BLANK) return; img.removeEventListener('load', onLoad); settle(img); });
+    img.setAttribute('src', hit.url);
+    img.setAttribute('data-img-resolved', '1');
+    if (hit.author && !img.getAttribute('title')) img.setAttribute('title', 'Photo: ' + hit.author + (hit.provider ? ' / ' + hit.provider : ''));
+    if (hit.link) img.setAttribute('data-img-credit', hit.link);
+  }
+  function scan(){
+    var imgs = document.querySelectorAll('img[data-img-query]:not([data-img-resolved])');
+    var ask = [];
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      var q = (img.getAttribute('data-img-query') || '').trim();
+      if (!q) continue;
+      if (MAP[q]) { apply(img, MAP[q]); continue; }
+      hold(img);
+      var b = box(img);
+      if (!BRIDGE) { apply(img, { url: fallback(q, b.w, b.h) }); continue; }
+      if (!asked[q]) { asked[q] = 1; ask.push({ q: q, w: b.w, h: b.h }); }
+    }
+    if (ask.length) parent.postMessage({ type: 'weeai-img-query', items: ask }, '*');
+  }
+  var timer = null;
+  function later(){ if (timer) return; timer = setTimeout(function(){ timer = null; scan(); }, 60); }
+  window.addEventListener('message', function(e){
+    var d = e.data;
+    if (!d || d.type !== 'weeai-img-result' || !d.map) return;
+    for (var k in d.map) MAP[k] = d.map[k];
+    scan();
+  });
+  document.addEventListener('error', function(e){
+    var el = e.target;
+    if (!el || el.tagName !== 'IMG' || el.getAttribute('data-img-fallback')) return;
+    el.setAttribute('data-img-fallback', '1');
+    el.removeAttribute('data-img-pending');
+    var b = box(el);
+    el.setAttribute('src', fallback(el.getAttribute('data-img-query') || el.getAttribute('alt') || el.getAttribute('src'), b.w, b.h));
+  }, true);
+  function start(){
+    scan();
+    new MutationObserver(later).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-img-query'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+</head>
+<body class="bg-paper font-sans text-ink antialiased">
+<div id="root"></div>
+<script type="text/babel">
+    // Lucide 아이콘 컴포넌트 헬퍼
+    const createLucideIcon = (iconName) => {
+      return ({ className = '', size = 24, strokeWidth = 2, ...props }) => {
+        const ref = React.useRef(null);
+        React.useEffect(() => {
+          if (ref.current && typeof lucide !== 'undefined' && lucide[iconName]) {
+            ref.current.innerHTML = '';
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            const iconNode = lucide.createElement(lucide[iconName]);
+            svg.innerHTML = iconNode.innerHTML;
+            Array.from(iconNode.attributes).forEach(attr => {
+              svg.setAttribute(attr.name, attr.value);
+            });
+            if (className) svg.setAttribute('class', className);
+            svg.setAttribute('width', size);
+            svg.setAttribute('height', size);
+            svg.setAttribute('stroke-width', strokeWidth);
+            ref.current.appendChild(svg);
+          }
+        }, [className, size, strokeWidth]);
+        return React.createElement('span', {
+          ref,
+          style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
+          ...props
+        });
+      };
+    };
+    const Grid = createLucideIcon('Grid');
+    const User = createLucideIcon('User');
+    const Clock = createLucideIcon('Clock');
+    const ArrowRight = createLucideIcon('ArrowRight');
+    const RefreshCw = createLucideIcon('RefreshCw');
+    const ChevronRight = createLucideIcon('ChevronRight');
+    const Check = createLucideIcon('Check');
+    const X = createLucideIcon('X');
+    const Plus = createLucideIcon('Plus');
+    const Lock = createLucideIcon('Lock');
+    const Unlock = createLucideIcon('Unlock');
+    const Info = createLucideIcon('Info');
+    const ExternalLink = createLucideIcon('ExternalLink');
+    const Monitor = createLucideIcon('Monitor');
+    const Settings = createLucideIcon('Settings');
+    const CheckCircle = createLucideIcon('CheckCircle');
+    const AlertCircle = createLucideIcon('AlertCircle');
+    const Menu = createLucideIcon('Menu');
+    const Video = createLucideIcon('Video');
+    const Bell = createLucideIcon('Bell');
+    const Home = createLucideIcon('Home');
+    const MessageSquare = createLucideIcon('MessageSquare');
+    const Download = createLucideIcon('Download');
+    const File = createLucideIcon('File');
+    const Phone = createLucideIcon('Phone');
+    const Layers = createLucideIcon('Layers');
+    const Loader2 = createLucideIcon('Loader2');
+    const List = createLucideIcon('List');
+    const LogOut = createLucideIcon('LogOut');
+
+  
+
+  const {useState,useEffect,useRef,useContext,createContext}=React;
+  const STORAGE='handong-seats-qr-only-v5';
+  const MIN=60000, HOUR=60*MIN;
+  const students=[
+    {id:'s1',name:'김민준',number:'22400137',department:'전산전자공학부'},
+    {id:'s2',name:'이서연',number:'22500382',department:'경영경제학부'},
+    {id:'s3',name:'박지우',number:'22300216',department:'공간환경시스템공학부'},
+    {id:'s4',name:'최현우',number:'22400451',department:'콘텐츠융합디자인학부'}
+  ];
+  const spaces=[
+    {id:'library1',name:'열람실 1',location:'오석관 2층',category:'개인 학습',type:'seat',prefix:'A',count:48,capacity:1,note:'컴퓨터 사용 가능'},
+    {id:'library2',name:'열람실 2',location:'오석관 2층',category:'개인 학습',type:'desk',prefix:'B',count:24,capacity:1,note:'컴퓨터 사용 불가'},
+    {id:'library5',name:'열람실 5',location:'오석관 3층',category:'개인 학습',type:'seat',prefix:'C',count:36,capacity:1,note:'컴퓨터 사용 가능'},
+    {id:'cafe',name:'학술 카페(학카)',location:'오석관 2층',category:'공동 학습',type:'table',prefix:'T',count:12,capacity:4,note:'토론방'},
+    {id:'swplaza',name:'소프트웨어 플라자',location:'오석관 3층',category:'공동 학습',type:'table',prefix:'S',count:8,capacity:4,note:'토론방'},
+    {id:'lounge',name:'링크링크 라운지',location:'오석관 1층',category:'자유 배치',type:'zone',prefix:'Z',count:6,capacity:8,note:'프린트 가능'}
+  ];
+  // GLS 스터디공간 안내 페이지에 기재된 장소 디렉터리.
+  // 좌석 관리 프로토타입과 실제 예약/좌석 연동 여부는 별도로 표시한다.
+  const campusDirectory=[
+    {building:'오석관',floor:'1층',places:[['오석 도서관','스마트캠퍼스/학생증으로 도서 대여'],['링크링크 라운지','프린트 가능']]},
+    {building:'오석관',floor:'2층',places:[['학술 카페','토론방'],['열람실 1','컴퓨터 사용 가능'],['열람실 2','컴퓨터 사용 불가능']]},
+    {building:'오석관',floor:'3층',places:[['열람실 5','컴퓨터 사용 가능'],['소프트웨어 플라자','토론방'],['코딩 스페이스','학습 공간'],['상상랩','예약을 통해 이용 가능']]},
+    {building:'김영길 그레이스 스쿨',floor:'1층',places:[['창조 도서관','소회의실 사용 가능']]}
+  ];
+  const seatManaged=new Set(spaces.map(s=>s.name.replace('(학카)','')));
+  const nf=new Intl.NumberFormat('ko-KR');
+  const tf=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false});
+  const df=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short'});
+  const ff=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+  const dateParts=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
+  const dayKey=t=>dateParts(t);
+  function semesterKey(t){
+    const [year,month]=dateParts(t).split('-').map(Number);
+    return month<3?`${year-1}-2`:month<9?`${year}-1`:`${year}-2`;
+  }
+  function semesterLabel(t){
+    const [year,term]=semesterKey(t).split('-');
+    return `${year}년 ${term}학기`;
+  }
+  const time=t=>Number.isFinite(t)?tf.format(t):'팀원 인증 대기';
+  const stamp=t=>ff.format(t);
+  const uid=()=>window.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const countdown=ms=>{
+    const sec=Math.max(0,Math.ceil(ms/1000));
+    return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':');
+  };
+  const live=u=>u.sessions.filter(s=>!s.checkedOut);
+  const spaceOf=u=>spaces.find(s=>s.id===u.spaceId)||spaces[0];
+  const openReport=(db,id)=>db.reports.find(r=>r.seatId===id&&['waiting','photo'].includes(r.status));
+  const warningCount=(db,id,t)=>db.warnings.filter(w=>w.userId===id&&w.status==='confirmed'&&Number.isFinite(w.at)&&semesterKey(w.at)===semesterKey(t)).length;
+  const lateCount=(db,id,t)=>db.history.filter(h=>h.userId===id&&h.type==='만료 후 연장'&&semesterKey(h.at)===semesterKey(t)).length%5;
+  const log=(db,type,seatId,at,detail='')=>db.audit.push({id:uid(),type,seatId,at,detail});
+  const record=(db,userId,seatId,type,at)=>db.history.push({id:uid(),userId,seatId,type,at});
+  const message=(db,userId,text,at,seatId)=>db.messages.push({id:uid(),userId,text,at,seatId,kind:'notice'});
+  const copy=value=>JSON.parse(JSON.stringify(value));
+  const primary='inline-flex items-center justify-center gap-2 rounded-xl bg-teal px-4 py-3.5 text-sm font-bold text-white hover:bg-[#006e5c]';
+  const secondary='inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold hover:bg-paper';
+
+  function BookIcon({className='h-5 w-5'}){
+    return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M12 5v15M12 5C8 2 4 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-2-1-6-2-10 1Z"/></svg>;
+  }
+  function QrIcon({className='h-6 w-6'}){
+    return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m13-5v5h-5"/><path d="M7 7h3v3H7zm7 0h3v3h-3zM7 14h3v3H7zm7 0h2v2h-2zm4 0v4h-4m4 2h2"/></svg>;
+  }
+
+  function createInitial(){
+    const at=Date.now();
+    const units=spaces.flatMap(space=>Array.from({length:space.count},(_,i)=>({
+      id:`${space.prefix}-${String(i+1).padStart(2,'0')}`,
+      spaceId:space.id,type:space.type,capacity:space.capacity,
+      enabled:!(space.id==='library1'&&[46,47].includes(i)),sessions:[],holds:[],qrVersion:1
+    })));
+    const assignments={'A-03':'guest1','A-04':'guest2','A-07':'guest3','A-12':'s1','A-19':'guest4','A-25':'guest5','A-35':'s3','A-36':'guest6','B-04':'guest7','B-09':'guest8'};
+    units.forEach(unit=>{
+      if(assignments[unit.id])unit.sessions.push({id:uid(),userId:assignments[unit.id],start:at-28*MIN,end:at+(['A-35','A-36'].includes(unit.id)?-6:92)*MIN});
+    });
+    return {
+      offset:0,userId:'s1',
+      db:{
+        units,stats:Object.fromEntries(students.map(s=>[s.id,{visits:s.id==='s1'?9:0,normal:s.id==='s1'?8:0,forced:0,late:0}])),
+        reports:[],warnings:[],history:[{id:uid(),userId:'s1',seatId:'A-12',type:'이용 등록',at:at-28*MIN}],
+        messages:[],audit:[],notified:{},qrBindings:{}
+      }
+    };
+  }
+  function normalize(saved){
+    if(!saved||!Number.isFinite(saved.offset)||!students.some(s=>s.id===saved.userId))return null;
+    const d=saved.db;
+    if(!d||!Array.isArray(d.units)||!d.units.length||
+      !d.units.every(u=>u&&typeof u.id==='string'&&Array.isArray(u.sessions)&&Array.isArray(u.holds))||
+      !['reports','warnings','history','messages','audit'].every(k=>Array.isArray(d[k]))||
+      !d.stats||typeof d.stats!=='object'||!d.notified||typeof d.notified!=='object')return null;
+    const db=copy(d);
+    db.qrBindings=db.qrBindings&&typeof db.qrBindings==='object'?db.qrBindings:{};
+    students.forEach(s=>db.stats[s.id]={normal:0,forced:0,late:0,visits:0,...db.stats[s.id]});
+    db.units=db.units.map(u=>{
+      const space=spaces.find(s=>u.id.startsWith(s.prefix+'-'))||spaces[0];
+      return {...u,spaceId:u.spaceId||space.id,type:u.type||space.type,capacity:u.capacity||space.capacity,qrVersion:u.qrVersion||1};
+    });
+    spaces.forEach(space=>{
+      for(let i=1;i<=space.count;i++){
+        const id=`${space.prefix}-${String(i).padStart(2,'0')}`;
+        if(!db.units.some(u=>u.id===id))db.units.push({id,spaceId:space.id,type:space.type,capacity:space.capacity,enabled:true,sessions:[],holds:[],qrVersion:1});
+      }
+    });
+    return {db,offset:saved.offset,userId:saved.userId};
+  }
+  function loadInitial(){
+    try{
+      const raw=localStorage.getItem(STORAGE);
+      return {...(raw&&normalize(JSON.parse(raw))||createInitial()),error:false};
+    }catch{return {...createInitial(),error:true};}
+  }
+  function statusOf(db,unit,now){
+    if(unit.enabled===false)return 'disabled';
+    if(openReport(db,unit.id))return 'reported';
+    if(live(unit).some(s=>Number.isFinite(s.end)&&s.end<=now))return 'pending';
+    if(live(unit).length||unit.holds.length)return 'occupied';
+    return 'available';
+  }
+  function availableSlots(unit){
+    if(unit.enabled===false)return 0;
+    if(unit.type==='zone')return Math.max(0,unit.capacity-live(unit).length);
+    return live(unit).length||unit.holds.length?0:unit.capacity;
+  }
+  const statusNames={
+    available:'이용 가능 · 시연',occupied:'이용 중',pending:'이용 시간 만료 · 퇴실 대기',
+    reported:'빈자리 확인 요청됨 · 이용자 응답 대기',disabled:'이용 불가'
+  };
+  const seatStyles={
+    available:'border-[#d7ead6] bg-[#dff0df] text-[#24623e] hover:bg-[#cde7cc]',
+    occupied:'border-[#e1e5df] bg-[#e9ece7] text-[#76817a] hover:bg-[#dfe3dc]',
+    pending:'border-[#f0d2a2] bg-[#fff0d7] text-[#94550b] hover:bg-[#ffe4b5]',
+    reported:'border-[#d99a48] bg-[#ffe3b3] text-[#864607] hover:bg-[#ffd495]',
+    disabled:'border-dashed border-[#bdc8bf] bg-[#f4f6f2] text-[#66736b] hover:bg-[#e9ede6]'
+  };
+  const compactLabels={available:'가능',occupied:'사용',pending:'만료',reported:'요청중',disabled:'중지'};
+  function unitLabel(db,u,t){
+    if(u.type==='zone'&&availableSlots(u)>0)return `추가 입장 가능 · ${nf.format(availableSlots(u))}명`;
+    return statusNames[statusOf(db,u,t)];
+  }
+  function extensionError(db,unit,user,t){
+    const session=live(unit).find(s=>s.userId===user);
+    if(!session)return '본인이 이용 중인 공간만 연장할 수 있습니다.';
+    if(!Number.isFinite(session.end))return '팀원 인증이 끝나고 이용이 시작된 뒤 연장할 수 있습니다.';
+    if(Number.isFinite(session.start)&&Math.max(session.end,t)+2*HOUR-session.start>6*HOUR)return '한 번 등록한 이용은 최대 6시간까지만 이어갈 수 있어요(시연 가정). 퇴실한 뒤 다시 등록해 주세요.';
+    if(db.history.filter(h=>h.userId===user&&h.type==='2시간 연장'&&dayKey(h.at)===dayKey(t)).length>=10)return '오늘의 연장 가능 횟수 10회를 모두 사용했습니다.';
+    return '';
+  }
+
+  function SourceTag({official=false}){
+    return official?<em className="mr-1 rounded bg-[#e3edf6] px-1.5 py-0.5 text-[9px] font-bold not-italic text-[#1d4f7a]">GLS 공식</em>:<em className="mr-1 rounded border border-dashed border-[#d99a48] bg-[#fff6e6] px-1.5 py-0.5 text-[9px] font-bold not-italic text-[#94550b]">시연 가정</em>;
+  }
+  function SourceLegend(){
+    return <div className="rounded-xl border border-line bg-white p-3 text-[10px] leading-5 text-muted"><p><SourceTag official/>공간 위치·층·특징(컴퓨터·프린트·토론방)은 GLS 스터디공간 안내 기준이에요.</p><p className="mt-1"><SourceTag/>좌석 수·정원·배치도·이용 현황은 시연을 위한 임의 설정이며 실제 교내 현황이 아니에요.</p></div>;
+  }
+  function CampusGuide({compact=false}){
+    const [open,setOpen]=useState(false),[b,setB]=useState('전체'),[onlySeat,setOnlySeat]=useState(false);
+    const groups=campusDirectory.filter(g=>b==='전체'||g.building===b).map(g=>({...g,places:g.places.filter(([n])=>!onlySeat||seatManaged.has(n))})).filter(g=>g.places.length);
+    return <>
+      <button type="button" onClick={()=>setOpen(true)} className={`${compact?'w-full justify-center':''} inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline`}><Info className="h-3.5 w-3.5" aria-hidden="true"/>캠퍼스 학습공간 안내</button>
+      {open&&<Modal title="캠퍼스 학습공간 안내" onClose={()=>setOpen(false)}>
+        <div className="mb-4 flex gap-2" role="group" aria-label="건물">{['전체','오석관','김영길 그레이스 스쿨'].map(x=><button key={x} type="button" aria-pressed={b===x} onClick={()=>setB(x)} className={`rounded-full border px-3 py-1.5 text-[11px] ${b===x?'border-deep bg-deep font-semibold text-white':'border-line bg-white text-muted'}`}>{x}</button>)}</div>
+        <label className="mb-4 flex items-center gap-2 text-[11px] text-muted"><input type="checkbox" checked={onlySeat} onChange={e=>setOnlySeat(e.target.checked)}/>좌석 현황을 볼 수 있는 곳만</label>
+        <div className="space-y-4">{groups.map(g=><div key={g.building+g.floor}>
+          <p className="mb-1 text-[11px] font-bold text-brand">{g.building} {g.floor}</p>
+          <ul className="divide-y divide-line rounded-xl border border-line">{g.places.map(([name,desc])=><li key={name} className="flex items-start justify-between gap-3 px-3 py-2.5 text-xs">
+            <span className="font-semibold">{name}{seatManaged.has(name)&&<em className="ml-1.5 rounded bg-[#edf3e7] px-1.5 py-0.5 text-[9px] font-bold not-italic text-teal">좌석 현황</em>}</span>
+            <span className="max-w-[55%] text-right text-muted">{desc}</span>
+          </li>)}</ul>
+        </div>)}</div>
+        <p className="mt-4 text-[10px] leading-5 text-muted">출처: <a href="https://gls.handong.edu/124" target="_blank" rel="noopener" className="font-semibold text-teal hover:underline">GLS 스터디공간 안내</a>. 원문에 없는 운영시간·예약 방법 등은 안내하지 않으니 세부 이용 방식은 현장 안내를 확인해 주세요. ‘좌석 현황’ 표시 공간만 좌석 관리 대상이며, 좌석 수와 빈자리는 시연 데이터라 실제 교내 현황과 연동되지 않습니다.</p>
+      </Modal>}
+    </>;
+  }
+
+  function Modal({title,onClose,children,wide=false}){
+    const panel=useRef(null),close=useRef(onClose);
+    close.current=onClose;
+    useEffect(()=>{
+      const previous=document.activeElement,overflow=document.body.style.overflow;
+      document.body.style.overflow='hidden';
+      const elements=()=>[...panel.current.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary')];
+      (panel.current.querySelector('[data-autofocus]')||elements()[0]||panel.current)?.focus();
+      const key=e=>{
+        if(e.key==='Escape'){e.preventDefault();close.current();}
+        if(e.key==='Tab'){
+          const items=elements(),first=items[0],last=items[items.length-1];
+          if(!items.length){e.preventDefault();return;}
+          if(e.shiftKey&&(document.activeElement===first||!panel.current.contains(document.activeElement))){e.preventDefault();last.focus();}
+          if(!e.shiftKey&&(document.activeElement===last||!panel.current.contains(document.activeElement))){e.preventDefault();first.focus();}
+        }
+      };
+      window.addEventListener('keydown',key);
+      return ()=>{
+        document.body.style.overflow=overflow;
+        window.removeEventListener('keydown',key);
+        if(previous?.isConnected)previous.focus();
+      };
+    },[]);
+    return <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4" onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+      <section ref={panel} tabIndex="-1" role="dialog" aria-modal="true" aria-labelledby="dialog-title" className={`max-h-[92dvh] w-full ${wide?'max-w-2xl':'max-w-md'} overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6`}>
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <h2 id="dialog-title" className="text-lg font-bold">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="창 닫기" className="rounded-lg p-2 text-muted hover:bg-paper"><X className="h-5 w-5" aria-hidden="true"/></button>
+        </div>{children}
+      </section>
+    </div>;
+  }
+
+  let readerSequence=0;
+  function QrReader({onDecoded,full=false,onClose}){
+    const [readerId]=useState(()=>`qr-reader-${++readerSequence}`);
+    const [mode,setMode]=useState('camera'),[active,setActive]=useState(full);
+    const [busy,setBusy]=useState(false),[error,setError]=useState(''),[facing,setFacing]=useState('environment');
+    const callback=useRef(onDecoded),queue=useRef(Promise.resolve()),generation=useRef(0),done=useRef(false),mounted=useRef(true);
+    callback.current=onDecoded;
+    useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
+    useEffect(()=>{
+      if(!active||mode!=='camera')return;
+      const gen=++generation.current;
+      let disposed=false;
+      done.current=false;setBusy(true);setError('');
+      const start=async()=>{
+        if(disposed)return;
+        let instance;
+        try{
+          if(!window.Html5Qrcode)throw new Error();
+          instance=new Html5Qrcode(readerId,{verbose:false,formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE]});
+          await instance.start({facingMode:facing},full?{fps:10}:{fps:10,qrbox:(w,h)=>({width:Math.min(w,h,260)*.8,height:Math.min(w,h,260)*.8})},text=>{
+            if(disposed||gen!==generation.current||done.current)return;
+            done.current=true;setActive(false);callback.current(text);
+          },()=>{});
+          if(!disposed)setBusy(false);
+        }catch{
+          if(!disposed){
+            setBusy(false);setActive(false);
+            setError('카메라를 열지 못했습니다. HTTPS 또는 localhost에서 접속하고 카메라 권한을 허용해 주세요. QR 라이브러리를 불러오려면 인터넷 연결도 필요합니다.');
+          }
+        }
+        return instance;
+      };
+      const task=queue.current.catch(()=>{}).then(start);
+      return ()=>{
+        disposed=true;generation.current++;
+        queue.current=task.then(async instance=>{
+          if(!instance)return;
+          try{if(instance.isScanning)await instance.stop();}catch{}
+          try{instance.clear();}catch{}
+        }).catch(()=>{});
+      };
+    },[active,mode,facing,readerId]);
+
+    async function scanFile(event){
+      const input=event.target,file=input.files?.[0];
+      if(!file)return;
+      if(!file.type.startsWith('image/')||file.size>15*1024*1024){setError('QR이 담긴 15MB 이하의 이미지 파일을 선택해 주세요.');input.value='';return;}
+      setBusy(true);setError('');
+      let instance,text;
+      try{
+        await queue.current.catch(()=>{});
+        if(!mounted.current)return;
+        if(!window.Html5Qrcode)throw new Error();
+        instance=new Html5Qrcode(full?readerId+'-f':readerId,{verbose:false,formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE]});
+        text=await instance.scanFile(file,false);
+      }catch{
+        if(mounted.current)setError('이미지에서 QR을 찾지 못했습니다. 인터넷 연결을 확인하고 QR 전체가 선명하게 보이는 이미지를 선택해 주세요.');
+      }finally{
+        try{instance?.clear();}catch{}
+        if(mounted.current){setBusy(false);input.value='';}
+      }
+      if(text&&mounted.current)callback.current(text);
+    }
+
+    if(full)return <div className="qr-full fixed inset-0 z-[60] overflow-hidden bg-[#403a37]" role="dialog" aria-modal="true" aria-label="QR 인증">
+      <div id={readerId} className="absolute inset-0"/><div id={`${readerId}-f`} className="hidden"/>
+      <div className="pointer-events-none absolute inset-x-0 top-[17%] flex flex-col items-center px-8 text-center text-white">
+        <p className="text-[19px] font-medium leading-8">사각 테두리 안에 <span className="text-[#19d6c8]">QR코드</span>를<br/>인식해주세요.</p><p className="mt-2 text-[11px] text-white/80">카메라를 쓸 수 없으면 아래 ‘QR 이미지로 읽기’를 눌러 주세요.</p>
+        <div className="relative mt-7 h-[min(64vw,290px)] w-[min(64vw,290px)] border border-[#2bb7c2]">
+          {['left-[-6px] top-[-6px] border-l-[7px] border-t-[7px]','right-[-6px] top-[-6px] border-r-[7px] border-t-[7px]','bottom-[-6px] left-[-6px] border-b-[7px] border-l-[7px]','bottom-[-6px] right-[-6px] border-b-[7px] border-r-[7px]'].map(c=><span key={c} className={`absolute h-9 w-9 border-[#2bb7c2] ${c}`}/>)}
+          <span className="qr-line absolute inset-x-0 h-[2px] bg-[#2f7fe0]"/>
+        </div>
+      </div>
+      {busy&&<div role="status" className="absolute inset-x-0 top-[62%] text-center text-sm text-white">카메라를 준비하고 있어요…</div>}
+      {error&&<p role="alert" className="absolute inset-x-6 bottom-36 rounded-xl bg-black/60 p-3 text-center text-xs leading-5 text-white">{error}</p>}
+      <label htmlFor={`${readerId}-full-file`} className="absolute bottom-7 left-5 flex cursor-pointer items-center gap-2 rounded-full bg-white/90 px-4 py-3 text-xs font-bold text-ink shadow-lg">QR 이미지로 읽기<input id={`${readerId}-full-file`} name="qrImageFull" type="file" accept="image/*" disabled={busy} onChange={scanFile} className="sr-only"/></label>
+      <button type="button" onClick={onClose} aria-label="QR 인증 닫기" className="absolute bottom-6 left-1/2 flex h-[72px] w-[72px] -translate-x-1/2 items-center justify-center rounded-full bg-gradient-to-br from-[#05c4c0] to-[#1790d8] text-white shadow-lg"><X className="h-9 w-9" aria-hidden="true"/></button>
+    </div>;
+    return <div>
+      <div className="mb-4 flex rounded-xl bg-paper p-1">
+        {[['camera','카메라 스캔'],['file','QR 이미지']].map(([id,label])=><button type="button" key={id} disabled={busy} onClick={()=>{setActive(false);setMode(id);setError('');}} aria-pressed={mode===id} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${mode===id?'bg-white text-teal shadow-sm':'text-muted hover:bg-white/50'}`}>{label}</button>)}
+      </div>
+      <div className="relative overflow-hidden rounded-xl bg-[#eff3ec]">
+        <div id={readerId} className="qr-reader min-h-[225px] w-full"/>
+        {!active&&!busy&&<div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#eff3ec] px-4 text-center text-brand"><QrIcon className="h-16 w-16"/><p className="text-xs">{mode==='camera'?'이용자 QR을 네모 안에 맞춰 주세요':'준비한 이용자 QR 이미지를 선택해 주세요'}</p></div>}
+        {busy&&<div role="status" className="absolute inset-0 flex items-center justify-center gap-2 bg-paper/90 text-sm"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true"/>QR 인식 준비 중…</div>}
+      </div>
+      {mode==='camera'?<div className="mt-3 flex gap-2">
+        <button type="button" disabled={busy} onClick={()=>setActive(v=>!v)} className={`${primary} flex-1`}><Video className="h-4 w-4" aria-hidden="true"/>{active?'카메라 중지':'카메라 켜기'}</button>
+        <button type="button" disabled={busy||active} onClick={()=>setFacing(v=>v==='environment'?'user':'environment')} className={secondary} aria-label="전면·후면 카메라 전환"><RefreshCw className="h-4 w-4" aria-hidden="true"/></button>
+      </div>:<div className="mt-3">
+        <label htmlFor={`${readerId}-file`} className="mb-2 block text-xs font-semibold">QR 이미지 파일</label>
+        <input id={`${readerId}-file`} name="qrImage" type="file" accept="image/*" disabled={busy} onChange={scanFile} className="w-full rounded-lg border border-line p-2 text-xs file:mr-3 file:rounded-md file:border-0 file:bg-paper file:px-3 file:py-2 file:text-ink"/>
+      </div>}
+      {error&&<p role="alert" className="mt-3 text-xs leading-5 text-red-700">{error}</p>}
+    </div>;
+  }
+
+  // 컴포넌트 타입을 모듈 범위에 고정해 시계 갱신과 입력 중 재마운트를 방지합니다.
+  const AppContext=createContext(null);
+  const useApp=()=>useContext(AppContext);
+
+  function Legend(){
+    return <div className="flex flex-wrap gap-x-3 gap-y-2 text-[10px] text-muted">
+      {[['available','이용 가능'],['occupied','이용 중'],['pending','만료 · 퇴실 대기'],['reported','확인 요청 · 응답 대기'],['disabled','이용 불가']].map(([key,label])=><span key={key} className="flex items-center gap-1"><span className={`h-2 w-2 rounded-sm border ${seatStyles[key]}`} aria-hidden="true"/>{label}</span>)}
+    </div>;
+  }
+  // ── 공간별 좌석 배치 (사진을 참고한 도식) ──
+  // 열람실 1·5: 칸막이 있는 나무 책상 / 열람실 2: 긴 책상 / 학술 카페: 유리 토론방 / 소프트웨어 플라자: 칸막이 테이블 / 링크링크 라운지: 흰색 큰 테이블
+  const seatTone={
+    available:{bg:'#dff0df',bd:'#b5d9b5',tx:'#24623e'},
+    occupied:{bg:'#e9ece7',bd:'#cdd3cb',tx:'#76817a'},
+    pending:{bg:'#fff0d7',bd:'#f0d2a2',tx:'#94550b'},
+    reported:{bg:'#ffe3b3',bd:'#d99a48',tx:'#864607'},
+    disabled:{bg:'#f4f6f2',bd:'#bdc8bf',tx:'#66736b'}
+  };
+  const CHAIR='#3a4540',CHAIR_EMPTY='#c9d1cb';
+  function useSeat(unit){
+    const {db,now,userId,setSelectedId,setPhoto,setPhotoError,selectedUnit}=useApp();
+    const state=statusOf(db,unit,now),mine=live(unit).some(s=>s.userId===userId),picked=selectedUnit?.id===unit.id;
+    return {state,mine,picked,n:live(unit).length,
+      t:picked?{bg:'#00846d',bd:'#00846d',tx:'#fff'}:seatTone[state],
+      btn:{type:'button','data-avail':availableSlots(unit)>0?'1':'0','aria-label':`${unit.id}, ${unitLabel(db,unit,now)}, ${statusNames[state]}${mine?', 내 자리':''}`,
+        onClick:()=>{setSelectedId(unit.id);setPhoto(null);setPhotoError('');}}};
+  }
+  const matStyle=(t,state,mine,extra)=>({background:t.bg,borderColor:t.bd,borderStyle:state==='disabled'?'dashed':'solid',color:t.tx,boxShadow:mine?'0 0 0 2px #fff,0 0 0 4px #00846d':'none',...extra});
+  function Chair({on,style}){
+    return <i aria-hidden="true" style={{display:'block',borderRadius:4,background:on?CHAIR:'#fff',border:`1px solid ${on?CHAIR:CHAIR_EMPTY}`,...style}}/>;
+  }
+  // 열람실 1·5(칸막이) / 열람실 2(긴 책상): 책상 위 자리 + 아래 의자
+  function DeskSeat({unit,compact,pc}){
+    const {t,state,mine,btn}=useSeat(unit);
+    return <button {...btn} className="relative flex min-w-0 flex-1 flex-col items-center hover:brightness-95" style={{paddingTop:6}}>
+      <span className="relative flex w-full flex-col items-center justify-center rounded-md border text-[11px] font-semibold tabular-nums" style={matStyle(t,state,mine,{height:compact?30:40})}>
+        {compact?(state==='disabled'?'×':unit.id.split('-')[1]):unit.id}{compact&&<span className="text-[8px] font-normal leading-none">{compactLabels[state]}</span>}
+        {pc&&<i aria-hidden="true" style={{position:'absolute',top:3,right:4,width:8,height:5,border:'1.5px solid currentColor',borderRadius:1,opacity:.5}}/>}
+      </span>
+      <Chair on={state!=='available'} style={{marginTop:7,width:'58%',height:compact?8:11,flex:'none'}}/>
+      {!compact&&<span className="mt-1 text-[9px] leading-3" style={{color:t.tx}}>{mine?'내 자리':compactLabels[state]}</span>}
+    </button>;
+  }
+  function DeskBlock({list,compact,part,pc}){
+    const h=compact?30:40;
+    return <div className="relative flex items-start gap-1 px-1.5">
+      <span aria-hidden="true" style={{position:'absolute',left:0,right:0,top:0,height:h+12,background:'#efdfbf',border:'1px solid #dcc79b',borderRadius:8}}/>
+      {list.map((u,i)=><React.Fragment key={u.id}>
+        {i>0&&part&&<i aria-hidden="true" style={{position:'relative',flex:'none',width:4,height:h+16,marginTop:-2,background:'#a9b2ac',borderRadius:2}}/>}
+        <DeskSeat unit={u} compact={compact} pc={pc}/>
+      </React.Fragment>)}
+    </div>;
+  }
+  function DeskRows({list,compact,kind,pc}){
+    const long=kind==='desk',per=long?6:8,blk=long?6:4;
+    const rows=Array.from({length:Math.ceil(list.length/per)},(_,r)=>list.slice(r*per,r*per+per));
+    return <div className={compact?'space-y-1':'space-y-3'}>{rows.map((row,r)=>
+      <div key={r} className={`grid ${long?'grid-cols-1':'grid-cols-2'} ${compact?'gap-x-4':'gap-x-8'}`}>
+        {Array.from({length:Math.ceil(row.length/blk)},(_,b)=><DeskBlock key={b} list={row.slice(b*blk,b*blk+blk)} compact={compact} part={!long} pc={pc}/>)}
+      </div>)}</div>;
+  }
+  // 학술 카페(유리 토론방) · 소프트웨어 플라자(칸막이 테이블): 4인 테이블 + 의자 4개
+  function TableSeat({unit,compact,glass}){
+    const {t,state,mine,n,btn}=useSeat(unit);
+    const row=(from)=><span className="flex justify-center gap-1.5">{[from,from+1].map(i=><Chair key={i} on={i<n} style={{flex:'none',width:compact?16:22,height:compact?7:9}}/>)}</span>;
+    return <button {...btn} className="flex min-w-0 flex-col items-stretch gap-1 rounded-xl p-1.5 hover:brightness-95" style={glass?{background:'rgba(200,228,242,.3)',border:'1.5px solid #b7d6e6',borderLeft:'5px solid #c9a56e'}:{background:'#f6f1e6',border:'1px solid #e6dcc6',borderRight:'5px solid #aab3ad'}}>
+      {row(0)}
+      <span className="flex flex-col items-center justify-center rounded-md border py-1.5" style={matStyle(t,state,mine,{minHeight:compact?54:62})}>
+        <span className="text-[11px] font-semibold tabular-nums">{unit.id}</span>
+        <span className="text-[9px] leading-3">{mine?'내 자리':compactLabels[state]}</span>
+        <span className="text-[9px] leading-3 tabular-nums">{n}/{unit.capacity}명</span>
+      </span>
+      {row(2)}
+    </button>;
+  }
+  // 링크링크 라운지: 흰색 큰 테이블 + 둘러앉는 의자 8개
+  function ZoneSeat({unit,compact}){
+    const {t,state,mine,n,btn}=useSeat(unit);
+    const free=availableSlots(unit),side=compact?8:10;
+    const top=(from)=><span className="flex gap-1.5">{[from,from+1,from+2].map(i=><Chair key={i} on={i<n} style={{flex:1,height:compact?8:10}}/>)}</span>;
+    const end=(i)=><Chair on={i<n} style={{width:side,height:compact?18:26,justifySelf:'center'}}/>;
+    return <button {...btn} className="block min-w-0 rounded-xl p-1 hover:brightness-95">
+      <span className="grid w-full items-center" style={{gridTemplateColumns:`${side}px 1fr ${side}px`,gap:4}}>
+        <i/>{top(0)}<i/>
+        {end(7)}
+        <span className="flex flex-col items-center justify-center rounded-lg border" style={matStyle(t,state,mine,{minHeight:compact?54:72})}>
+          <span className="text-[11px] font-semibold tabular-nums">{unit.id}</span>
+          <span className="text-[9px] leading-3 tabular-nums">{mine?'내 자리':state==='disabled'?compactLabels[state]:free>0?`여유 ${free}명`:`${n}/${unit.capacity}명`}</span>
+        </span>
+        {end(3)}
+        <i/>{top(4)}<i/>
+      </span>
+    </button>;
+  }
+  function SeatMap({mobile=false}){
+    const {units,space,filter,setFilter}=useApp();
+    const list=units,noneAvail=filter==='available'&&!units.some(u=>availableSlots(u)>0);
+    return <section className={`rounded-[22px] border border-line bg-white ${filter==='available'?'only-avail ':''}${mobile?'p-4':'p-5 md:p-6'}`}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        {!mobile&&<h2 className="text-lg font-bold">{space.name}</h2>}
+        <div role="group" aria-label="좌석 표시 필터" className={`${mobile?'hidden':'flex'} rounded-lg bg-paper p-1`}>
+          {[['all','전체'],['available',space.type==='zone'?'추가 입장 가능':'빈 좌석만']].map(([id,label])=><button key={id} type="button" aria-pressed={filter===id} onClick={()=>setFilter(id)} className={`rounded-md px-2.5 py-2 text-[11px] ${filter===id?'bg-white font-bold text-teal shadow-sm':'text-muted hover:bg-white'}`}>{label}</button>)}
+        </div>
+      </div>
+      <Legend/>
+      <div className="mb-4 mt-4 rounded bg-[#f0f3ed] py-1 text-center text-[10px] text-muted">{space.type==='table'?'공동 이용 · 테이블당 최대 4명':space.type==='zone'?'자유 배치 구역 · 잔여 정원만큼 추가 입장 가능 · 정원은 시연 예시 값':space.note||'개인 좌석'}</div>
+      {noneAvail&&<EmptySeats onReset={()=>setFilter('all')}/>}{list.length?(space.type==='table'
+        ?<div className={`grid grid-cols-3 ${mobile?'gap-2':'gap-4'}`}>{list.map(u=><TableSeat key={u.id} unit={u} compact={mobile} glass={space.id==='cafe'}/>)}</div>
+        :space.type==='zone'
+        ?<><div className="mb-4 flex justify-center"><span className="rounded border px-10 py-1 text-[10px]" style={{background:'#fff',borderColor:'#c3ccc6',color:'#8a958e'}}>화이트보드</span></div><div className={`grid grid-cols-2 ${mobile?'gap-x-3 gap-y-4':'gap-x-8 gap-y-6'}`}>{list.map(u=><ZoneSeat key={u.id} unit={u} compact={mobile}/>)}</div></>
+        :<DeskRows list={list} compact={mobile} kind={space.type} pc={space.note==='컴퓨터 사용 가능'}/>)
+        :null}
+      <div className="mt-5 flex items-center justify-between text-[10px] text-muted"><span>좌석 번호를 눌러 확인 · ‘빈 좌석만’은 나머지를 흐리게 할 뿐 위치는 그대로예요 · 배치는 도식이며 실제 배치도가 아니에요</span><span className="flex items-center gap-1">출입구 <ArrowRight className="h-3 w-3" aria-hidden="true"/></span></div>
+    </section>;
+  }
+  function EmptySeats({onReset}){
+    return <div className="py-10 text-center"><p className="text-sm font-semibold">현재 이용 가능한 자리가 없습니다</p><p className="mt-2 text-xs leading-5 text-muted">전체 현황을 확인하거나 다른 공간을 선택해 주세요.</p><button type="button" onClick={onReset} className={`${secondary} mt-4`}>전체 현황 보기</button></div>;
+  }
+  function Indicators({simple=false}){
+    const {myStats,extensionCount,warnings,now,setUtility}=useApp();
+    const denominator=(myStats.normal||0)+(myStats.forced||0);
+    const rate=denominator?`${nf.format(Math.round((myStats.normal||0)/denominator*100))}%`:'기록 없음';
+    return <section className="rounded-[20px] border border-line bg-white p-5">
+      <div className="mb-4 flex items-center justify-between"><h2 className="text-sm font-bold">이용 요약</h2><CheckCircle className="h-4 w-4 text-teal" aria-hidden="true"/></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><p className="text-[11px] text-muted">정상 퇴실 누적</p><p className="mt-1 text-xl font-semibold tabular-nums">{nf.format(myStats.normal||0)}<span className="ml-1 text-xs font-normal text-muted">회</span></p></div>
+        <div className="text-right"><p className="text-[11px] text-muted">정상 퇴실 비율</p><p className={`${denominator?'text-xl':'text-sm'} mt-1 font-semibold tabular-nums`}>{rate}</p></div>
+      </div>
+      <p className="mt-2 text-[10px] leading-4 text-muted">정상 퇴실 ÷ 종료 기록(정상·자동 퇴실) · 참고용 요약이며 좌석 우선권과는 무관해요(시연)</p>
+      <div className="mt-4 flex justify-between border-t border-line pt-3 text-xs"><span>오늘 연장 <strong className="tabular-nums">{extensionCount}</strong> / 10회</span><button type="button" onClick={()=>setUtility('warnings')} className="text-muted hover:text-teal">확정 경고 <strong className="tabular-nums text-ink">{warnings}</strong> / 5회 <ChevronRight className="inline h-3 w-3" aria-hidden="true"/></button></div>
+      {!simple&&<p className="mt-2 text-[10px] text-muted">{semesterLabel(now)} · 1학기 3~8월, 2학기 9~다음 해 2월 · 시연 기준</p>}
+      {warnings>=5&&<p role="status" className="mt-3 rounded-lg bg-red-50 p-3 text-xs leading-5 text-red-800">이번 학기 신규 등록이 제한된 시연 상태입니다. 기존 이용의 퇴실은 가능합니다.</p>}
+    </section>;
+  }
+  function MySeatCard({mobile=false}){
+    const {db,now,myUnit,mySession,startQr,setSelectedId,goSeat,view,setMobilePage,setPage}=useApp();
+    const expired=mySession&&Number.isFinite(mySession.end)&&mySession.end<=now;
+    return <section className={`overflow-hidden ${mobile?'rounded-[23px]':'rounded-2xl border border-line bg-white shadow-soft'}`}>
+      {!mobile&&<div className="flex items-center justify-between border-b border-line px-5 py-4"><h2 className="font-bold">내 이용 현황</h2><span className="text-xs text-teal">{myUnit?'이용 중':'미이용'}</span></div>}
+      {myUnit?<div className={mobile?'':'p-5'}>
+        <div className={mobile?'bg-deep p-6 text-white':'rounded-xl bg-paper p-5'}>
+          <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-bold">{spaceOf(myUnit).name}</h3><span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${mobile?'bg-white/10 text-accent':'bg-white text-brand'}`}>● {mySession.end===null?'팀원 인증 대기':expired?'퇴실 대기':'이용 중'}</span></div>
+          <p className={`mt-1 text-xs ${mobile?'text-white/75':'text-muted'}`}>{spaceOf(myUnit).location} · {mobile?myUnit.id.replace('-',''):myUnit.id}</p>
+          <p className={`mb-3 mt-7 text-xs ${mobile?'text-white/75':'text-muted'}`}>{mySession.end===null?'공동 이용 인증 마감까지':expired?'이용 시간이 만료되었어요':'남은 이용 시간'}</p>
+          <p className={`${mobile?'text-[40px] leading-tight text-accent':'text-3xl text-brand'} break-words font-semibold tracking-tighter tabular-nums`}>{mySession.end===null?countdown((myUnit.holds[0]?.deadline||now)-now):expired?'연장 또는 퇴실':countdown(mySession.end-now)}</p>
+          <div className={`mb-2 mt-7 h-1 overflow-hidden rounded-full ${mobile?'bg-white/25':'bg-line'}`}><div className={`h-full ${mobile?'bg-accent':'bg-teal'}`} style={{width:`${mySession.end===null?100:Math.min(100,Math.max(0,(mySession.end-now)/Math.max(1,mySession.end-mySession.start)*100))}%`}}/></div>
+          <div className={`flex justify-between text-[10px] tabular-nums ${mobile?'text-white/75':'text-muted'}`}><span>{time(mySession.start)} 시작</span><span>{time(mySession.end)} {mySession.end===null?'':'종료'}</span></div>
+          {openReport(db,myUnit.id)&&<button type="button" onClick={()=>goSeat(myUnit.id)} className="mt-4 rounded-lg bg-[#fff0d7] px-3 py-2 text-xs text-[#864607]">빈자리 확인 요청 · 상세 보기</button>}
+        </div>
+        {!mobile&&<button type="button" onClick={()=>startQr(myUnit.id)} className={`${primary} mt-4 w-full`}><QrIcon className="h-4 w-4"/>QR 재인증 · 연장 / 퇴실</button>}
+      </div>:<div className={`${mobile?'rounded-[23px] bg-deep text-white':''} px-6 py-8 text-center`}><BookIcon className="mx-auto mb-4 h-8 w-8"/><h3 className="font-bold">나만의 집중할 자리를 찾아보세요</h3><p className={`mb-5 mt-2 text-xs leading-6 ${mobile?'text-white/75':'text-muted'}`}>공간에서 좌석을 선택한 뒤<br/>QR을 인증하면 이용을 시작할 수 있어요.</p><button type="button" onClick={()=>view==='mobile'?setMobilePage('home'):setPage('seats')} className="rounded-xl bg-accent px-5 py-3 text-sm font-bold text-brand hover:bg-[#cce97e]">공간 찾기</button></div>}
+    </section>;
+  }
+  function HistoryList(){
+    const {myHistory,db}=useApp();
+    return <section className="overflow-hidden rounded-2xl border border-line bg-white">
+      <div className="flex justify-between border-b border-line p-5"><h2 className="font-bold">내 이용 기록</h2><span className="text-xs text-muted">{nf.format(myHistory.length)}건</span></div>
+      {myHistory.length?<ul className="divide-y divide-line">{myHistory.map(h=><li key={h.id} className="flex flex-wrap items-center justify-between gap-3 p-5"><div><p className="text-sm font-bold">{h.seatId} <span className="ml-2 font-normal text-muted">{h.type}</span></p><p className="mt-1 text-[11px] text-muted">{spaceOf(db.units.find(u=>u.id===h.seatId)||{}).name}</p></div><time className="text-xs tabular-nums text-muted">{stamp(h.at)}</time></li>)}</ul>:<div className="px-5 py-12 text-center"><Clock className="mx-auto mb-3 h-7 w-7 text-muted" aria-hidden="true"/><p className="text-sm font-semibold">아직 이용 기록이 없어요</p><p className="mt-2 text-xs text-muted">QR 인증 후 이용 등록을 완료하면 표시됩니다.</p></div>}
+      <details className="border-t border-line p-5"><summary className="cursor-pointer text-xs font-semibold text-muted">이용 통계 · 참고용 (펼쳐서 보기)</summary><div className="mt-3"><Indicators simple/></div></details>
+    </section>;
+  }
+  const maskText=t=>t.replace(/\d[\d\s-]{6,}\d/g,'●●●').slice(0,80);
+  function IdentityReveal(){
+    const {db,now,setDb}=useApp();
+    const [open,setOpen]=useState({});
+    const nameOf=id=>{const st=students.find(x=>x.id===id);return st?`${st.name} (${st.number})`:'시연용 가상 이용자';};
+    const reveal=r=>{if(!window.confirm('가상 이용자의 신원을 열람합니다. 열람 기록이 남아요. 계속할까요?'))return;const next=copy(db);log(next,'신원 열람(운영자)',r.seatId,now,'익명 요청 건의 신원 확인 · 열람 기록 남김');setDb(next);setOpen(o=>({...o,[r.id]:true}));};
+    if(!db.reports.length)return null;
+    return <div className="border-b border-line p-5">
+      <h3 className="text-sm font-bold">신원 열람 시연 · 모두 가상 데이터</h3>
+      <p className="mb-3 mt-1 text-[11px] leading-5 text-muted">학생끼리는 서로 알 수 없고 운영자만 확인합니다. 열람하면 아래 기록에 남아요. 시연 화면이라 실제 권한 검사는 없고, 이름·학번은 모두 가상 계정입니다. 실제 서비스에는 개인정보 처리 근거와 접근 통제가 먼저 필요해요.</p>
+      <ul className="space-y-2">{db.reports.map(r=><li key={r.id} className="rounded-xl bg-paper p-3 text-xs">
+        <div className="flex items-center justify-between gap-2"><span className="font-semibold">{r.seatId} · {stamp(r.at)}</span>{!open[r.id]&&<button type="button" onClick={()=>reveal(r)} className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-semibold">신원 보기</button>}</div>
+        {open[r.id]&&<p className="mt-2 leading-5">요청한 학생: {nameOf(r.reporterId)}<br/>기존 이용자: {(r.ownerIds||[]).map(nameOf).join(', ')||'-'}</p>}
+      </li>)}</ul>
+    </div>;
+  }
+  function ReportPanel({report}){
+    const {userId,db,now,sendChat,photo,setPhoto,photoError,setPhotoError,submitting,photoResult,performAction,setSelectedId,setGroupCount,setDb,notify}=useApp();
+    const [draft,setDraft]=useState('');
+    const markMoved=()=>{const next=copy(db),r=next.reports.find(x=>x.id===report.id);if(!r||r.itemsMoved)return;r.itemsMoved=now;log(next,'물품 보관함 이동 확인',r.seatId,now,'요청한 학생이 남은 물건을 물품 보관함으로 옮겼다고 확인');setDb(next);notify('물품 보관함 이동을 기록했습니다.');};
+    const reporter=report.reporterId===userId,active=['waiting','photo'].includes(report.status);
+    const target=db.units.find(u=>u.id===report.seatId);
+    const step=({waiting:1,photo:2})[report.status]||3,msgs=report.chat||[];
+    const label={waiting:'이용자 응답 대기',photo:'빈 좌석 사진 제출 대기',completed:'사진 확인 · 이용 기록 종료',resolved:'이용자 응답으로 종료',expired:'제출 기한 종료 · 좌석 유지'}[report.status]||'종료';
+    const quick=reporter?['현장에 물품이 없어 확인 요청드렸습니다.','다음 이용을 위해 좌석 상태 확인 부탁드립니다.']:['잠시 자리 비웠습니다. 3분 내로 복귀해 연장하겠습니다.','곧 돌아와 퇴실 QR 인증을 하겠습니다.'];
+    return <section className="mt-5 rounded-xl border border-[#edd4ae] bg-[#fffaf1] p-4">
+      <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">익명 빈자리 확인 요청</h3><span className="text-[10px] text-muted">{step}/3 · {['요청','사진','완료'][step-1]}</span></div>
+      <p className="mt-1 text-xs font-semibold text-[#8b510e]">{label}</p>
+      {report.status==='waiting'&&<p className="mt-2 text-2xl font-semibold tabular-nums text-[#8b510e]">{countdown(report.deadline-now)}<span className="ml-2 text-[11px] font-normal text-muted">이용자가 QR로 연장·퇴실하면 끝나요</span></p>}
+      {report.status==='photo'&&reporter&&<p className="mt-2 text-xs font-bold text-[#8b510e]">사진 제출 남은 시간 {countdown(report.photoDeadline-now)}</p>}
+      {active&&<details className="mt-3 rounded-lg bg-white p-3 text-xs">
+        <summary className="cursor-pointer font-semibold">익명 메시지{msgs.length?` (${msgs.length})`:''}</summary>
+        <ul className="mt-2 max-h-32 space-y-1.5 overflow-y-auto">{msgs.map(m=><li key={m.id} className="rounded-lg bg-paper p-2 leading-5"><span className="mr-2 text-[10px] text-muted">{m.role} · {time(m.at)}</span>{m.text}</li>)}{!msgs.length&&<li className="text-muted">아직 메시지가 없어요.</li>}</ul>
+        <div className="mt-2 flex flex-wrap gap-1.5">{quick.map(text=><button type="button" key={text} onClick={()=>sendChat(report,text)} className="rounded-full border border-line bg-white px-2.5 py-1.5 text-left text-[11px] hover:bg-paper">{text}</button>)}</div>
+        <div className="mt-2 flex gap-2"><input value={draft} maxLength={80} onChange={e=>setDraft(e.target.value)} aria-label="익명 메시지 직접 입력" placeholder="직접 입력 (80자)" className="min-w-0 flex-1 rounded-lg border border-line bg-white p-2 text-[11px]"/><button type="button" disabled={!draft.trim()} onClick={()=>{sendChat(report,maskText(draft.trim()));setDraft('');}} className="shrink-0 rounded-lg bg-deep px-3 text-[11px] font-semibold text-white">보내기</button></div>
+        <p className="mt-1 text-[10px] text-muted">이름·학번·연락처는 쓰지 마세요. 긴 숫자는 자동으로 가려져요.</p>
+      </details>}
+      {report.status==='photo'&&reporter&&<div className="mt-3 space-y-2.5">
+        <p className="text-[11px] leading-5 text-muted">남의 물건을 함부로 옮기지 마세요. 물품 처리 책임과 절차는 학교 정책이 정해지지 않은 시연 가정입니다. <strong className="text-ink">얼굴·학번·연락처 등 개인정보는 사진에 담지 마세요.</strong></p>
+        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!report.itemsMoved} disabled={!!report.itemsMoved} onChange={markMoved}/>남은 물건이 있어 보관함으로 옮겼어요 (해당할 때만)</label>
+        <input id={`evidence-${report.id}`} aria-label="빈 좌석 사진 한 장" type="file" name="evidence" accept="image/*" capture="environment" disabled={submitting} onChange={e=>{
+          const file=e.target.files?.[0];setPhotoError('');
+          if(file&&(!file.type.startsWith('image/')||file.size>15*1024*1024)){setPhoto(null);setPhotoError('15MB 이하의 사진을 선택해 주세요.');}
+          else setPhoto(file?{file,reportId:report.id}:null);
+        }} className="w-full rounded-lg border border-line bg-white p-2 text-xs"/>
+        {photo?.reportId===report.id&&<p className="text-[11px] text-muted">사진이 준비되었어요. 원본은 저장·전송하지 않아요.</p>}
+        {photoError&&<p role="alert" className="text-xs text-red-700">{photoError}</p>}
+        <div><p className="mb-2 rounded-lg border border-dashed border-[#d99a48] bg-[#fff6e6] p-2.5 text-[11px] leading-5 text-[#864607]"><strong>시연자가 결과를 고르는 단계</strong> · 아래 판정은 운영자 검토나 사진 분석이 아니라 시연하는 사람이 직접 선택하는 값이에요. 실제 서비스에서는 별도 운영자 검토가 필요해요.</p><p className="mb-1.5 text-[11px] font-semibold text-muted">시연용 판정 선택 · 실제 자동 검증 아님</p>
+          <div className="grid grid-cols-3 gap-2">{['확인됨','불확실','확인 실패'].map(result=><button type="button" key={result} disabled={submitting} onClick={()=>photoResult(report,result)} className={`rounded-lg px-2 py-2.5 text-xs font-bold ${result==='확인됨'?'bg-teal text-white hover:bg-brand':'border border-line bg-white hover:bg-paper'}`}>{submitting?'처리 중…':result}</button>)}</div></div>
+        {report.photoResult&&report.photoResult!=='확인됨'&&<p className="text-xs text-muted">직전 결과: {report.photoResult} · 좌석 해제와 경고는 보류됐고 다시 제출할 수 있어요.</p>}
+      </div>}
+      {report.status==='completed'&&reporter&&!report.registered&&target&&availableSlots(target)>0&&<button type="button" onClick={()=>{setSelectedId(null);setGroupCount(1);performAction('register',report.id,{seatId:target.id,userId,verified:true,at:now,method:'qr',immediateReportId:report.id});}} className={`${primary} mt-3 w-full`}>신고 좌석 즉시 이용 등록하기 · 시연</button>}
+      {report.status==='completed'&&<p className="mt-2 text-[10px] leading-4 text-muted">경고는 검토만 시작하며 자동 확정되지 않아요. 등록 흐름은 시연 전용이에요.</p>}
+    </section>;
+  }
+  function DemoQrSet(){
+    const {notify}=useApp();
+    const [codes]=useState(()=>students.map(s=>{
+      try{
+        if(typeof window.qrcode!=='function')throw new Error();
+        const code=window.qrcode(0,'M');code.addData(s.number);code.make();
+        return {...s,data:code.createDataURL(6,24)};
+      }catch{return {...s,data:null};}
+    }));
+    return <section className="rounded-2xl border border-line bg-white p-5">
+      <h2 className="mb-2 font-bold">가상 계정 QR 세트</h2>
+      <p className="mb-5 text-xs leading-6 text-muted">다운로드한 이미지를 모바일의 ‘QR 이미지’에서 읽거나 다른 화면에 띄워 카메라로 스캔하세요. 학번 형태의 가상 데이터이며 공식 학생증이 아닙니다. 직접 준비한 QR도 계속 사용할 수 있습니다.</p>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{codes.map(s=><div key={s.id} className="rounded-xl border border-line p-3 text-center">
+        {s.data?<img src={s.data} alt={`${s.name} 가상 계정 인증용 QR`} width="180" height="180" className="mx-auto aspect-square w-full max-w-[160px] rounded-lg object-contain"/>:<p className="flex aspect-square items-center justify-center text-xs leading-5 text-red-700">QR 생성 도구를 불러오지 못했습니다. 인터넷 연결 후 다시 열어 주세요.</p>}
+        <h3 className="mt-3 text-sm font-bold">{s.name}</h3><p className="mt-1 text-[11px] tabular-nums text-muted">{s.number}</p>
+        {s.data&&<a href={s.data} download={`한동자리_${s.name}_가상QR.gif`} onClick={()=>notify(`${s.name}님의 가상 QR 다운로드를 요청했습니다.`)} className="mt-3 inline-flex items-center gap-1 rounded-lg bg-paper px-3 py-2 text-xs font-semibold hover:bg-line"><Download className="h-3.5 w-3.5" aria-hidden="true"/>QR 저장</a>}
+      </div>)}</div>
+    </section>;
+  }
+  function Admin(){
+    const {db,now,spaceId,setSpaceId,bindUser,setBindUser,bindValue,setBindValue,saveBinding,setUtility,runScenario,changeTime,validateRules,setDb,notify}=useApp();
+    const reviews=db.warnings.filter(w=>w.status==='review'||w.appealStatus==='pending');
+    return <div className="space-y-6">
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-6 text-amber-900">가상 데이터 전용 운영 시연 화면입니다. 운영자 권한 검사·공식 학생 인증·기기 간 서버 동기화는 없습니다. 화면에서 개인정보를 가려도 브라우저 저장 데이터에 대한 접근을 제한하는 것은 아닙니다.</div>
+      <section className="rounded-2xl border border-line bg-white p-5">
+        <div className="mb-5 flex items-center gap-2"><QrIcon className="h-5 w-5"/><h2 className="font-bold">이용자 QR 연결</h2></div>
+        <p className="mb-4 text-xs leading-6 text-muted">학번·계정 식별자·학생 식별 정보가 담긴 JSON·주소는 바로 읽습니다. 임의 문자열은 아래에서 계정과 연결하세요. QR 인식은 본인 확인이나 현장 도착의 증명이 아닙니다.</p>
+        <div className="mb-5 rounded-xl bg-paper p-4 text-[11px] leading-6 text-muted"><p className="font-semibold text-ink">바로 읽을 수 있는 가상 QR 내용 예시</p><code>22500382</code><br/><code>s2</code><br/><code className="break-all">{'{"studentId":"22500382"}'}</code><p>주소의 studentId 또는 studentNumber 매개변수도 인식합니다.</p></div>
+        <form onSubmit={saveBinding} className="space-y-4">
+          <div><label htmlFor="binding-user" className="mb-2 block text-xs font-semibold">연결할 시연 계정</label><select id="binding-user" name="bindingUser" value={bindUser} onChange={e=>setBindUser(e.target.value)} className="w-full rounded-lg border border-line bg-white p-3 text-sm">{students.map(s=><option value={s.id} key={s.id}>{s.name} · {s.number}</option>)}</select></div>
+          <div><label htmlFor="binding-value" className="mb-2 block text-xs font-semibold">준비한 QR 원문 · 공백까지 정확히 일치해야 합니다</label><textarea id="binding-value" name="qrValue" value={bindValue} onChange={e=>setBindValue(e.target.value)} rows="3" required className="w-full break-all rounded-lg border border-line p-3 text-sm" autoComplete="off"/></div>
+          <div className="flex flex-wrap gap-2"><button type="submit" className={primary}>QR과 계정 연결</button><button type="button" onClick={()=>setUtility('bindingScan')} className={secondary}><Video className="h-4 w-4" aria-hidden="true"/>QR을 읽어 원문 가져오기</button></div>
+        </form>
+        <p className="mt-4 text-xs leading-5 text-muted">연결된 QR {nf.format(Object.keys(db.qrBindings).length)}개 · 원문은 이 브라우저에 저장됩니다. 실제 학생증·민감 정보는 등록하지 마세요.</p>
+      </section>
+      <DemoQrSet/>
+      <section className="rounded-2xl border border-line bg-white p-5">
+        <h2 className="mb-4 font-bold">좌석 운영 관리</h2>
+        <p className="mb-4 text-xs leading-5 text-muted">좌석을 눌러 운영 중지·재개를 관리하세요. 이용 중인 공간은 운영 중지할 수 없습니다.</p>
+        <div className="mb-4 flex flex-wrap gap-2">{spaces.map(s=><button key={s.id} type="button" onClick={()=>setSpaceId(s.id)} aria-pressed={spaceId===s.id} className={`rounded-lg border px-3 py-2 text-xs ${spaceId===s.id?'border-brand bg-brand text-white':'border-line hover:bg-paper'}`}>{s.name}</button>)}</div>
+        <SeatMap/>
+      </section>
+      <section className="rounded-2xl border border-line bg-white p-5">
+        <h2 className="mb-3 font-bold">경고·이의제기 검토 시연</h2>
+        <p className="mb-4 text-xs leading-5 text-muted">사진 확인 후 경고 확정 기준과 이의제기 기한은 미결정입니다. 아래 결정은 운영 검토 시연이며, 학생과 운영자의 실제 권한은 분리되어 있지 않습니다.</p>
+        {reviews.length?reviews.map(w=><div key={w.id} className="mb-3 rounded-xl border border-line p-4">
+          <p className="text-sm font-semibold">{w.seatId} · {w.reason}</p><p className="mt-1 text-xs text-muted">{stamp(w.at)} · {w.appealStatus==='pending'?'이의제기 검토 대기':'확정 전 검토 대기'}</p>
+          {w.appeal&&<p className="mt-2 text-xs">이의제기: {w.appeal}</p>}
+          <div className="mt-3 flex gap-2">{[['confirmed','확정 시연'],['dismissed','해제 시연']].map(([status,label])=><button type="button" key={status} onClick={()=>{
+            const next=copy(db),target=next.warnings.find(x=>x.id===w.id);target.status=status;target.appealStatus='reviewed';
+            log(next,'경고 검토 결정 시연',w.seatId,now,label+' · 실제 기준 미결정');setDb(next);notify('검토 결과 시연을 반영했습니다.');
+          }} className={`${secondary} text-xs`}>{label}</button>)}</div>
+        </div>):<p className="rounded-xl bg-paper p-4 text-xs text-muted">현재 검토 대기 기록이 없습니다.</p>}
+      </section>
+      <section className="rounded-2xl border border-line bg-white p-5">
+        <h2 className="mb-4 font-bold">시연 도구</h2>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={runScenario} className={primary}>주황색 A-35 시연 준비</button>
+          <button type="button" onClick={()=>changeTime(10)} className={secondary}>10분 경과</button>
+          <button type="button" onClick={()=>changeTime(30)} className={secondary}>30분 경과</button>
+          <button type="button" onClick={validateRules} className={secondary}>이용 규칙 확인</button>
+          <button type="button" onClick={()=>setUtility('reset')} className="rounded-xl border border-red-200 px-4 py-3 text-sm font-semibold text-red-700 hover:bg-red-50">처음 상태로 복원</button>
+        </div>
+        <p className="mt-4 text-xs leading-6 text-muted">A-35 준비 → 이서연 QR 인증 → 익명 확인 요청 → 10분 경과 → 사진 제출 → ‘확인됨’ 선택 순서입니다. ‘현재 시각’은 시간만 되돌리고 ‘처음 상태로 복원’은 좌석·신고·경고·QR 연결까지 초기화합니다.</p>
+      </section>
+    </div>;
+  }
+
+  function App(){
+    const [initial]=useState(loadInitial);
+    const [db,setDb]=useState(initial.db),[offset,setOffset]=useState(initial.offset),[userId,setUserId]=useState(initial.userId);
+    const [now,setNow]=useState(Date.now()+initial.offset),[storageError,setStorageError]=useState(initial.error);
+    const [view,setView]=useState(()=>new URLSearchParams(location.search).get('view')==='mobile'?'mobile':'web');
+    const [page,setPage]=useState('seats'),[mobilePage,setMobilePage]=useState('home');
+    const [spaceId,setSpaceId]=useState('library1'),[category,setCategory]=useState('전체'),[filter,setFilter]=useState('all');
+    const [selectedId,setSelectedId]=useState(null),[auth,setAuth]=useState(null);
+    const [qrAction,setQrAction]=useState('auth'),[qrOpen,setQrOpen]=useState(false),[qrTarget,setQrTarget]=useState(''),[qrError,setQrError]=useState(''),[qrRaw,setQrRaw]=useState('');
+    const [scanVersion,setScanVersion]=useState(0),[groupCount,setGroupCount]=useState(1),[utility,setUtility]=useState(null);
+    const [menuOpen,setMenuOpen]=useState(false),[toast,setToast]=useState(''),[refreshing,setRefreshing]=useState(false);
+    const [bindUser,setBindUser]=useState('s2'),[bindValue,setBindValue]=useState('');
+    const [photo,setPhoto]=useState(null),[photoError,setPhotoError]=useState(''),[submitting,setSubmitting]=useState(false);
+    const [teamIds,setTeamIds]=useState([]);
+    const toastTimer=useRef(null),refreshTimer=useRef(null),photoTimer=useRef(null);
+    const snapshotRef=useRef(null),currentRef=useRef(null),resetEpoch=useRef(0);
+    currentRef.current={db,offset,userId};
+    const student=students.find(s=>s.id===userId);
+    const space=spaces.find(s=>s.id===spaceId);
+    const units=db.units.filter(u=>u.spaceId===spaceId).sort((a,b)=>a.id.localeCompare(b.id));
+    const selectedUnit=db.units.find(u=>u.id===selectedId),authUnit=db.units.find(u=>u.id===auth?.seatId);
+    const myUnit=db.units.find(u=>live(u).some(s=>s.userId===userId));
+    const mySession=myUnit&&live(myUnit).find(s=>s.userId===userId);
+    const myStats=db.stats[userId],warnings=warningCount(db,userId,now);
+    const myWarnings=db.warnings.filter(w=>w.userId===userId).slice().reverse();
+    const myHistory=db.history.filter(h=>h.userId===userId).slice().reverse();
+    const myNotices=db.messages.filter(m=>m.kind!=='chat'&&m.userId===userId).slice().reverse();
+    const myReports=db.reports.filter(r=>r.reporterId===userId||r.ownerIds?.includes(userId)).slice().reverse();
+    const extensionCount=db.history.filter(h=>h.userId===userId&&h.type==='2시간 연장'&&dayKey(h.at)===dayKey(now)).length;
+    const available=s=>db.units.filter(u=>u.spaceId===s.id).reduce((n,u)=>n+availableSlots(u),0);
+    const relevantReports=selectedUnit?db.reports.filter(r=>r.seatId===selectedUnit.id&&(r.reporterId===userId||r.ownerIds?.includes(userId))).slice().reverse():[];
+
+    function notify(text){
+      setToast(text);clearTimeout(toastTimer.current);
+      toastTimer.current=setTimeout(()=>setToast(''),4500);
+    }
+    useEffect(()=>{
+      const timer=setInterval(()=>setNow(Date.now()+offset),1000);
+      return ()=>clearInterval(timer);
+    },[offset]);
+
+    function invalidateAuthentication(){
+      setAuth(null);setTeamIds([]);setQrOpen(false);setQrRaw('');setQrError('');
+      clearTimeout(photoTimer.current);setSubmitting(false);setPhoto(null);setPhotoError('');
+      resetEpoch.current++;
+    }
+    function applySharedSnapshot(raw){
+      if(!raw)return false;
+      try{
+        const incoming=normalize(JSON.parse(raw));
+        if(!incoming)return false;
+        const serialized=JSON.stringify(incoming),previous=currentRef.current;
+        if(serialized!==JSON.stringify(previous)){
+          snapshotRef.current=serialized;
+          setDb(incoming.db);setOffset(incoming.offset);setUserId(incoming.userId);
+          if(previous.userId!==incoming.userId||previous.offset!==incoming.offset){
+            invalidateAuthentication();
+            notify('계정 또는 시연 시간이 변경되어 QR 재인증이 필요합니다.');
+          }
+          currentRef.current=incoming;
+        }
+        setNow(Date.now()+incoming.offset);setStorageError(false);return true;
+      }catch{return false;}
+    }
+    useEffect(()=>{
+      const snapshot=JSON.stringify({db,offset,userId}),received=snapshotRef.current;
+      snapshotRef.current=null;
+      if(snapshot===received)return;
+      try{
+        if(localStorage.getItem(STORAGE)!==snapshot)localStorage.setItem(STORAGE,snapshot);
+        setStorageError(false);
+      }catch{setStorageError(true);}
+    },[db,offset,userId]);
+    useEffect(()=>{
+      function onStorage(event){
+        try{
+          if(event.storageArea!==localStorage||event.key!==STORAGE)return;
+          if(!applySharedSnapshot(localStorage.getItem(STORAGE)))notify('공유 데이터를 읽지 못해 현재 화면을 유지했습니다.');
+        }catch{setStorageError(true);}
+      }
+      window.addEventListener('storage',onStorage);
+      return ()=>window.removeEventListener('storage',onStorage);
+    },[db,offset,userId]);
+    useEffect(()=>()=>{clearTimeout(toastTimer.current);clearTimeout(refreshTimer.current);clearTimeout(photoTimer.current);},[]);
+
+    useEffect(()=>{
+      setDb(previous=>{
+        let changed=false;
+        const next=copy(previous);
+        next.units.forEach(unit=>{
+          unit.holds.slice().forEach(hold=>{
+            if(hold.deadline<=now){
+              unit.sessions.filter(s=>!s.checkedOut&&s.groupId===hold.groupId).forEach(s=>{s.start=hold.deadline;s.end=hold.deadline+2*HOUR;});
+              log(next,'공동 이용 인증 마감',unit.id,hold.deadline,'미인증 확보 인원 해제 · 인증된 인원의 2시간 이용 시작');
+              unit.holds=unit.holds.filter(h=>h.id!==hold.id);changed=true;
+            }
+          });
+          live(unit).forEach(session=>{
+            if(!Number.isFinite(session.end))return;
+            let key,text;
+            if(session.end>now&&session.end-now<=10*MIN){
+              key=`before:${session.id}:${session.end}`;
+              text=`${unit.id} 이용 종료 10분 전입니다. 계속 이용하려면 QR을 재인증해 주세요.`;
+            }else if(session.end<=now){
+              key=`expired:${session.id}:${session.end}:${Math.floor((now-session.end)/(10*MIN))}`;
+              text=`${unit.id} 이용 시간이 만료되었습니다. QR 재인증 후 연장 또는 퇴실해 주세요. 알림은 경고가 아닙니다.`;
+            }
+            if(key&&!next.notified[key]){next.notified[key]=true;message(next,session.userId,text,now,unit.id);changed=true;}
+          });
+        });
+        next.reports.forEach(r=>{
+          if(r.status==='waiting'&&r.deadline<=now){
+            r.status='photo';r.photoDeadline=r.deadline+5*MIN;
+            message(next,r.reporterId,`${r.seatId}의 응답 시간이 지났습니다. 빈 좌석 사진을 제출해 주세요. 제출 기한 5분은 시연 가정입니다.`,r.deadline,r.seatId);
+            log(next,'사진 제출 요청',r.seatId,r.deadline,`제출 마감 ${stamp(r.photoDeadline)} · 시연 가정`);changed=true;
+          }
+          if(r.status==='photo'&&r.photoDeadline<=now){
+            r.status='expired';
+            log(next,'확인 요청 기한 종료',r.seatId,r.photoDeadline,'좌석 유지 · 자동 퇴실 및 경고 없음');
+            message(next,r.reporterId,`${r.seatId} 사진 제출 기한이 끝나 요청만 종료했습니다. 좌석은 해제하지 않았습니다.`,r.photoDeadline,r.seatId);changed=true;
+          }
+        });
+        if(changed){if(next.messages.length>400)next.messages=next.messages.slice(-400);return next;}
+        return previous;
+      });
+    },[Math.floor(now/1000)]);
+
+    function changeUser(id){
+      invalidateAuthentication();setUserId(id);
+      notify('시연 계정을 변경했습니다. 이용 처리는 QR 인증 후 진행해 주세요.');
+    }
+    function changeTime(minutes){
+      const value=minutes===null?0:offset+minutes*MIN;
+      invalidateAuthentication();setOffset(value);setNow(Date.now()+value);
+      notify(minutes===null?'현재 시각으로 복원했습니다. 좌석과 기록은 유지됩니다.':`시연 시간을 ${nf.format(minutes)}분 앞으로 이동했습니다.`);
+    }
+    function refresh(){
+      try{
+        if(applySharedSnapshot(localStorage.getItem(STORAGE)))notify('최신 좌석 현황을 불러왔습니다.');
+        else{setNow(Date.now()+offset);notify('불러올 수 있는 공유 기록이 없어 현재 화면을 유지했습니다.');}
+      }catch{setStorageError(true);notify('브라우저 저장 공간을 읽을 수 없습니다.');}
+    }
+    function handleRefresh(){
+      setRefreshing(true);refresh();clearTimeout(refreshTimer.current);
+      refreshTimer.current=setTimeout(()=>setRefreshing(false),450);
+    }
+    function resetDemo(){
+      clearTimeout(photoTimer.current);clearTimeout(refreshTimer.current);invalidateAuthentication();
+      const fresh=createInitial();
+      snapshotRef.current=null;currentRef.current=fresh;
+      setDb(fresh.db);setOffset(0);setUserId(fresh.userId);setNow(Date.now());
+      setSelectedId(null);setUtility(null);setBindValue('');setBindUser('s2');setGroupCount(1);
+      setQrTarget('');setSpaceId('library1');setFilter('all');setCategory('전체');setRefreshing(false);
+      setPage('seats');setMobilePage('home');
+      notify('좌석·계정·시연 시간·QR 연결·신고·경고·기록을 처음 상태로 복원했습니다.');
+    }
+    function startQr(id='',action='auth'){
+      if(action==='auth')setSelectedId(null);
+      setAuth(null);setUtility(null);setPhoto(null);setPhotoError('');
+      setQrTarget(id);setQrAction(action);setQrRaw('');setQrError('');setQrOpen(true);setScanVersion(v=>v+1);
+    }
+    function identify(raw){
+      if(Object.prototype.hasOwnProperty.call(db.qrBindings,raw)&&students.some(s=>s.id===db.qrBindings[raw]))return students.find(s=>s.id===db.qrBindings[raw]);
+      const value=raw.trim(),candidates=[value];
+      try{
+        const data=JSON.parse(value);
+        if(data&&typeof data==='object')['studentId','studentNumber','userId','number','id'].forEach(k=>{
+          if(typeof data[k]==='string'||typeof data[k]==='number')candidates.push(String(data[k]));
+        });
+      }catch{}
+      try{
+        const url=new URL(value);
+        ['studentId','studentNumber','userId','number'].forEach(k=>{if(url.searchParams.has(k))candidates.push(url.searchParams.get(k));});
+      }catch{}
+      return students.find(s=>candidates.includes(s.id)||candidates.includes(s.number));
+    }
+    function onQrDecoded(raw){
+      const person=identify(raw);
+      if(!person){notify('등록되지 않은 QR이에요. 운영 관리에서 QR을 연결하거나 가상 계정 QR을 사용해 주세요.');setScanVersion(v=>v+1);return;}
+      const timestamp=Date.now()+offset,seat=db.units.find(u=>u.id===qrTarget);
+      setUserId(person.id);setQrOpen(false);setQrRaw('');
+      if(qrAction!=='auth'&&seat){
+        setAuth({seatId:seat.id,userId:person.id,verified:true,at:timestamp,method:'qr',intent:qrAction});setGroupCount(1);setTeamIds([]);
+        setDb(previous=>{const next=copy(previous);log(next,'이용자 QR 인식',seat.id,timestamp,'시연 계정 식별 · 확인 화면에서 직접 처리 · 공식 인증 및 위치 검증 아님');return next;});
+        notify(`${person.name}님의 QR을 인식했습니다. 내용을 확인한 뒤 직접 처리해 주세요.`);
+        return;
+      }
+      if(view==='mobile'&&!seat){
+        setAuth({seatId:'',userId:person.id,verified:true,at:timestamp,method:'qr'});setGroupCount(1);setTeamIds([]);
+        setDb(previous=>{const next=copy(previous);log(next,'이용자 QR 인식','미선택',timestamp,'시연 계정 식별 · 좌석 선택 대기');return next;});
+        notify(`${person.name}님의 QR을 인식했습니다. 이용할 좌석을 선택해 주세요.`);
+        return;
+      }
+      setAuth({seatId:qrTarget,userId:person.id,verified:true,at:timestamp,method:'qr'});setGroupCount(1);setTeamIds([]);
+      setDb(previous=>{const next=copy(previous);log(next,'이용자 QR 인식',qrTarget||'미선택',timestamp,'시연 계정 식별 · 공식 인증 및 위치 검증 아님');return next;});
+      notify(`${person.name}님의 QR을 인식했습니다.`);
+    }
+    function allowedSession(data,unit,user,t){
+      if(warningCount(data,user,t)>=5)return '이번 학기 확정 경고 5회로 신규 등록이 제한된 시연 계정입니다.';
+      const mine=data.units.find(u=>live(u).some(s=>s.userId===user));
+      if(mine)return `이미 ${mine.id}을 이용 중입니다. 기존 공간에서 퇴실한 뒤 등록해 주세요.`;
+      if(unit.enabled===false)return '현재 이용 불가로 설정된 공간입니다.';
+      if(unit.type==='zone')return availableSlots(unit)>0?'':'이 구역은 정원에 도달했습니다. 만료된 이용 기록도 퇴실 확인 전에는 정원에 포함됩니다.';
+      if(unit.type==='table'){
+        const hold=unit.holds.find(h=>h.deadline>t);
+        if(hold){
+          if(Array.isArray(hold.memberIds)&&!hold.memberIds.includes(user))return '이 테이블은 첫 이용자가 지정한 팀원만 등록할 수 있어요. 지정 명단에 없는 계정입니다.';
+          if(live(unit).length<Math.min(unit.capacity,hold.target))return '';
+        }
+      }
+      if(live(unit).length||unit.holds.length)return '이용 중이거나 퇴실을 기다리는 공간입니다.';
+      return '';
+    }
+    function resolveReports(next,unit,user,t,kind){
+      next.reports.filter(r=>r.seatId===unit.id&&['waiting','photo'].includes(r.status)&&r.ownerIds.includes(user)).forEach(r=>{
+        const unresolved=live(unit).some(s=>r.sessionIds.includes(s.id)&&Number.isFinite(s.end)&&s.end<=t);
+        if(!unresolved){
+          r.status='resolved';
+          log(next,'이용자 응답 · 요청 해제',unit.id,t,'요청 대상의 만료 이용 기록 해소 · 경고 없음');
+          message(next,r.reporterId,`${unit.id} 이용자가 QR으로 ${kind==='extend'?'연장':'퇴실'}하여 확인 요청이 종료되었습니다.`,t,unit.id);
+        }
+      });
+    }
+    function performAction(type,immediateReportId=null,ctx=null){
+      const t=Date.now()+offset,context=ctx||auth,userId=context?.userId;
+      const current=db.units.find(u=>u.id===context?.seatId);
+      if(!context?.verified||context.userId!==userId||!current){notify('좌석을 선택하고 이용자 QR을 다시 인증해 주세요.');return;}
+      const session=live(current).find(s=>s.userId===userId);
+      if(type==='register'){
+        const error=allowedSession(db,current,userId,t);if(error){notify(error);return;}
+      }else{
+        if(!session){notify('본인이 이용 중인 공간만 변경할 수 있습니다.');return;}
+        if(type==='extend'){const error=extensionError(db,current,userId,t);if(error){notify(error);return;}}
+      }
+      const next=copy(db),unit=next.units.find(u=>u.id===current.id);
+      if(type==='register'){
+        const hold=unit.holds.find(h=>h.deadline>t),groupId=hold?.groupId||uid();
+        const newSession={id:uid(),userId,start:t,end:t+2*HOUR,groupId};
+        if(unit.type==='table'){
+          if(hold){
+            newSession.end=null;unit.sessions.push(newSession);
+            const joined=live(unit).filter(s=>s.groupId===groupId);
+            if(joined.length>=hold.target){joined.forEach(s=>{s.start=t;s.end=t+2*HOUR;});unit.holds=[];log(next,'공동 이용 전원 인증',unit.id,t,'테이블 전체 2시간 이용 시작');}
+          }else{
+            const target=Math.min(unit.capacity,Math.max(1,Number(groupCount)||1));
+            const team=[...new Set(teamIds.filter(id=>id!==userId&&students.some(x=>x.id===id)))].slice(0,Math.max(0,target-1));
+            if(target>1&&team.length!==target-1){notify(`함께 이용할 팀원 ${target-1}명을 먼저 지정해 주세요.`);return;}
+            const busy=team.find(id=>next.units.some(u=>live(u).some(x=>x.userId===id)));
+            if(busy){notify(`${students.find(x=>x.id===busy)?.name||'지정한 팀원'}님은 이미 다른 공간을 이용 중이에요. 다른 팀원을 지정해 주세요.`);return;}
+            if(target>1){newSession.end=null;unit.holds=[{id:uid(),groupId,target,deadline:t+30*MIN,memberIds:[userId,...team]}];team.forEach(id=>message(next,id,`${unit.id} 테이블 팀원으로 지정되었어요. 30분 안에 본인 QR을 인증해 등록해 주세요.`,t,unit.id));}
+            unit.sessions.push(newSession);
+          }
+        }else unit.sessions.push(newSession);
+        next.stats[userId].visits=(next.stats[userId].visits||0)+1;record(next,userId,unit.id,'이용 등록',t);
+        if(immediateReportId){
+          const report=next.reports.find(r=>r.id===immediateReportId);
+          if(report){report.registered=true;log(next,'신고자 즉시 이용 등록 시연',unit.id,t,'정원·중복 이용 재검사 · 실제 운영용 권한 분리 없음');}
+        }
+      }else if(type==='extend'){
+        const late=session.end<=t;
+        // 설계서 6-2: 만료 전에는 기존 종료 시각 + 2시간, 만료 후에는 처리 시각 + 2시간
+        unit.sessions.filter(s=>!s.checkedOut&&(unit.type==='table'?s.groupId===session.groupId:s.id===session.id)).forEach(s=>{s.end=(Number.isFinite(s.end)&&s.end>t?s.end:t)+2*HOUR;});
+        record(next,userId,unit.id,'2시간 연장',t);
+        if(late){
+          const before=lateCount(next,userId,t);
+          record(next,userId,unit.id,'만료 후 연장',t);next.stats[userId].late=(before+1)%5;
+          if(before===4){
+            next.warnings.push({id:uid(),userId,seatId:unit.id,at:t,status:'confirmed',reason:'학기 내 만료 후 연장 5회 누적'});
+            log(next,'확정 경고 전환',unit.id,t,'해당 학기 만료 후 연장 5회 누적');
+          }
+        }
+        resolveReports(next,unit,userId,t,'extend');
+      }else{
+        const target=unit.sessions.find(s=>s.id===session.id);
+        target.checkedOut=true;target.checkedOutAt=t;target.actualEnd=t;
+        next.stats[userId].normal=(next.stats[userId].normal||0)+1;
+        if(!live(unit).length)unit.holds=[];
+        record(next,userId,unit.id,'정상 퇴실',t);resolveReports(next,unit,userId,t,'checkout');
+      }
+      const label=type==='register'?'이용 등록':type==='extend'?'2시간 연장':'퇴실';
+      log(next,label,unit.id,t,'이용자 QR 인식 후 처리');
+      message(next,userId,`${unit.id} ${label}이 완료되었습니다.`,t,unit.id);
+      setDb(next);setAuth(null);setTeamIds([]);setNow(t);setSelectedId(null);if(view==='mobile')setMobilePage(type==='checkout'?'home':'mine');notify(`${unit.id} ${label}이 완료되었습니다.`);
+    }
+    function createReport(){
+      const unit=authUnit,t=Date.now()+offset;
+      if(!unit||auth?.userId!==userId||auth?.method!=='qr')return;
+      const targets=live(unit).filter(s=>Number.isFinite(s.end)&&s.end<=t);
+      if(unit.enabled===false||!targets.length||openReport(db,unit.id)||live(unit).some(s=>s.userId===userId)){notify('다른 이용자의 만료 기록이 있고 진행 중인 요청이 없는 공간에서만 요청할 수 있습니다.');return;}
+      if(db.reports.filter(r=>r.reporterId===userId&&dayKey(r.at)===dayKey(t)).length>=2){notify('익명 확인 요청은 하루 최대 2회 가능합니다.');return;}
+      const r={id:uid(),seatId:unit.id,reporterId:userId,ownerIds:[...new Set(targets.map(s=>s.userId))],sessionIds:targets.map(s=>s.id),at:t,deadline:t+10*MIN,status:'waiting',chat:[]};
+      const next=copy(db);next.reports.push(r);
+      r.ownerIds.forEach(id=>message(next,id,'다른 학생이 좌석 이용 여부를 확인 요청했습니다. 10분 내로 QR을 인증하고 연장 또는 퇴실해 주세요.',t,unit.id));
+      log(next,'익명 확인 요청 접수',unit.id,t,`익명 알림 발송 · 응답 마감 ${stamp(r.deadline)}`);
+      setDb(next);setAuth(null);setSelectedId(unit.id);notify('확인 요청을 전달했습니다. 10분 동안 이용자의 응답을 기다립니다.');
+    }
+    function sendChat(report,text){
+      const next=copy(db),r=next.reports.find(x=>x.id===report.id);
+      if(!r||!['waiting','photo'].includes(r.status))return;
+      const role=r.reporterId===userId?'요청한 학생':'기존 이용자';
+      if(role==='기존 이용자'&&!r.ownerIds.includes(userId))return;
+      const t=Date.now()+offset;
+      r.chat=r.chat||[];r.chat.push({id:uid(),role,text,at:t});
+      log(next,'익명 메시지 송수신',r.seatId,t,`${role} 발신 · 타이머 유지`);
+      setDb(next);notify('익명 상태 메시지를 전달했습니다. 타이머는 계속 진행됩니다.');
+    }
+    function photoResult(report,result){
+      const t=Date.now()+offset;
+      if(!photo||photo.reportId!==report.id){setPhotoError('이 확인 요청의 빈 좌석 사진 한 장을 먼저 선택해 주세요.');document.getElementById(`evidence-${report.id}`)?.focus();return;}
+      if(report.reporterId!==userId||report.status!=='photo'||report.photoDeadline<=t){notify('사진을 제출할 수 있는 시간이 아닙니다.');return;}
+      setSubmitting(true);const epoch=resetEpoch.current;clearTimeout(photoTimer.current);
+      photoTimer.current=setTimeout(()=>{
+        if(epoch!==resetEpoch.current)return;
+        setDb(previous=>{
+          const next=copy(previous),r=next.reports.find(x=>x.id===report.id),unit=next.units.find(u=>u.id===report.seatId);
+          if(!r||!unit||r.status!=='photo'||r.photoDeadline<=Date.now()+offset)return previous;
+          r.photoSubmittedAt=t;r.photoResult=result;
+          log(next,'사진 확인 시뮬레이션',r.seatId,t,`${result} · 원본 미전송·미저장`);
+          if(result==='확인됨'){
+            const targets=live(unit).filter(s=>r.sessionIds.includes(s.id)&&Number.isFinite(s.end)&&s.end<=t);
+            if(!targets.length){r.status='resolved';return next;}
+            targets.forEach(s=>{
+              s.checkedOut=true;s.checkedOutAt=t;s.forced=true;
+              if(next.stats[s.userId])next.stats[s.userId].forced=(next.stats[s.userId].forced||0)+1;
+              record(next,s.userId,unit.id,'사진 확인 후 자동 퇴실',t);
+              next.warnings.push({id:uid(),userId:s.userId,seatId:unit.id,at:t,status:'review',reason:'사진 확인 후 퇴실 누락 검토',reportId:r.id});
+              message(next,s.userId,`${unit.id} 사진 확인 시연으로 이용 기록을 종료했습니다. 경고는 검토 대기이며 확정이 아닙니다.`,t,unit.id);
+            });
+            if(!live(unit).length)unit.holds=[];
+            r.status='completed';log(next,'자동 퇴실 · 경고 검토 시작',unit.id,t,'사진 판정은 발표용 선택 · 실제 권한 분리 필요');
+          }else log(next,'자동 해제 및 경고 보류',r.seatId,t,'기한 내 사진 재제출 가능');
+          return next;
+        });
+        setSubmitting(false);setPhoto(null);setPhotoError('');
+        notify(result==='확인됨'?'사진 확인 시연을 처리했습니다. 최신 좌석 상태와 결과를 확인해 주세요.':'자동 퇴실하지 않았습니다. 남은 시간 동안 다시 제출할 수 있습니다.');
+      },700);
+    }
+    function toggleUnit(unit){
+      if(live(unit).length||unit.holds.length){notify('이용 중이거나 퇴실 대기 중인 공간은 운영 중지할 수 없습니다.');return;}
+      const next=copy(db),target=next.units.find(u=>u.id===unit.id);target.enabled=unit.enabled===false;
+      log(next,target.enabled?'운영 재개':'운영 중지',unit.id,now,'원격 운영 시연');
+      setDb(next);notify(`${unit.id} 운영을 ${target.enabled?'재개':'중지'}했습니다.`);
+    }
+    function replaceQr(unit){
+      const next=copy(db),target=next.units.find(u=>u.id===unit.id),from=target.qrVersion||1;
+      target.qrVersion=from+1;
+      log(next,'QR 교체',unit.id,now,`QR v${from} → v${from+1} · 훼손·인식 불가 대응 시연`);
+      setDb(next);notify(`${unit.id} QR 교체를 기록했습니다.`);
+    }
+    function reportFault(unit,type){
+      const next=copy(db);log(next,'시설 신고 접수',unit.id,now,type+' · 원격 검토 대기');
+      record(next,userId,unit.id,type+' 신고',now);setDb(next);
+      notify('신고를 접수했습니다. 좌석을 자동 해제하지 않으며 운영 검토가 필요합니다.');
+    }
+    function saveBinding(e){
+      e.preventDefault();
+      if(!bindValue.trim()){document.getElementById('binding-value')?.focus();notify('연결할 QR 원문을 입력해 주세요.');return;}
+      const next=copy(db);
+      Object.defineProperty(next.qrBindings,bindValue,{value:bindUser,enumerable:true,writable:true,configurable:true});
+      log(next,'이용자 QR 연결','계정',now,'가상 QR 식별값 연결 · 공식 인증 아님');
+      setDb(next);setBindValue('');notify('QR과 시연 계정을 연결했습니다. 모바일에서 같은 QR을 읽어 주세요.');
+    }
+    function downloadLogs(){
+      const rows=[['시각','구분','관리 단위','처리 내용'],...db.audit.map(a=>[stamp(a.at),a.type,a.seatId,a.detail])];
+      const escape=v=>`"${String(v??'').replace(/"/g,'""').replace(/^[=+\-@]/,"'$&")}"`;
+      const blob=new Blob(['\ufeff'+rows.map(r=>r.map(escape).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
+      const url=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=url;a.download='한동자리_운영기록.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('운영 기록을 내려받았습니다.');
+    }
+    function runScenario(){
+      const next=copy(db),unit=next.units.find(u=>u.id==='A-35');
+      if(openReport(next,unit.id)){setSelectedId(unit.id);notify('이미 진행 중인 확인 요청이 있습니다.');return;}
+      if(next.units.some(u=>u.id!==unit.id&&live(u).some(s=>s.userId==='s3'))||live(unit).some(s=>s.userId!=='s3')){
+        notify('기존 이용 기록과 충돌합니다. 다른 기록을 덮어쓰지 않았습니다.');return;
+      }
+      if(!live(unit).length)unit.sessions.push({id:uid(),userId:'s3',start:now-126*MIN,end:now-6*MIN});
+      else live(unit).forEach(s=>s.end=now-6*MIN);
+      unit.enabled=true;log(next,'주황색 좌석 시연 준비',unit.id,now,'이서연 QR → 익명 요청 → 10분 경과 → 사진 확인');
+      invalidateAuthentication();setDb(next);setUserId('s2');setSpaceId('library1');setSelectedId('A-35');
+      notify('A-35를 만료 상태로 준비했습니다. 이서연 QR로 익명 확인 요청을 진행해 주세요.');
+    }
+    function validateRules(){
+      const failures=[],seen=new Set();
+      db.units.forEach(u=>{
+        if(live(u).length>u.capacity)failures.push(`${u.id} 정원 초과`);
+        live(u).forEach(s=>{if(seen.has(s.userId))failures.push('계정 중복 이용');seen.add(s.userId);});
+        if(u.enabled===false&&live(u).length)failures.push(`${u.id} 이용 중 운영 중지`);
+      });
+      notify(failures.length?`확인 필요: ${[...new Set(failures)].join(', ')}`:'정원·계정 중복 이용·운영 상태에 이상이 없습니다.');
+    }
+    const alternateUrl=(()=>{
+      const url=new URL(location.href);url.searchParams.set('view',view==='web'?'mobile':'web');return url.href;
+    })();
+    function setMode(value){
+      setView(value);setMenuOpen(false);
+      const url=new URL(location.href);url.searchParams.set('view',value);history.replaceState(null,'',url);
+    }
+    function goSeat(id){
+      const u=db.units.find(x=>x.id===id);if(!u)return;
+      setUtility(null);setSpaceId(u.spaceId);setFilter('all');setPhoto(null);setPhotoError('');setSelectedId(id);
+      if(view==='mobile')setMobilePage('seats');else setPage('seats');
+    }
+    function selectSpace(id){setSelectedId(null);setSpaceId(id);setFilter('all');setMobilePage('seats');}
+    function appeal(w){
+      const next=copy(db),target=next.warnings.find(x=>x.id===w.id);
+      target.appeal='이용 상황을 다시 확인해 주세요.';target.appealStatus='pending';
+      log(next,'이의제기 접수 시연',w.seatId,now,'실제 검토 기준·기한 미결정');setDb(next);notify('재검토 요청 시연을 접수했습니다.');
+    }
+    const context={
+      db,setDb,now,userId,view,page,setPage,mobilePage,setMobilePage,space,spaceId,setSpaceId,units,
+      goSeat,filter,setFilter,setSelectedId,selectedUnit,setPhoto,setPhotoError,photo,photoError,submitting,
+      myUnit,mySession,myStats,myHistory,warnings,extensionCount,startQr,setUtility,
+      sendChat,photoResult,performAction,setAuth,setGroupCount,bindUser,setBindUser,bindValue,setBindValue,
+      saveBinding,runScenario,changeTime,validateRules,notify
+    };
+    const authMine=authUnit&&live(authUnit).find(s=>s.userId===userId);
+    const authJoinError=authUnit?allowedSession(db,authUnit,userId,now):'';
+    const authExtensionError=authUnit?extensionError(db,authUnit,userId,now):'';
+    const canRequest=authUnit&&authUnit.enabled!==false&&!authMine&&!openReport(db,authUnit.id)&&live(authUnit).some(s=>Number.isFinite(s.end)&&s.end<=now);
+
+    const sid=id=>id.replace('-','');
+    const selMine=selectedUnit&&live(selectedUnit).some(x=>x.userId===userId),selOpen=selectedUnit&&!selMine&&availableSlots(selectedUnit)>0;
+    const selHold=selectedUnit&&selectedUnit.type==='table'?selectedUnit.holds.find(h=>h.deadline>now):null;
+    const selTeam=!!selHold&&!selMine&&selectedUnit.enabled!==false&&live(selectedUnit).length<Math.min(selectedUnit.capacity,selHold.target);
+    const selPending=!!selectedUnit&&!selMine&&!selTeam&&statusOf(db,selectedUnit,now)==='pending';
+    const mobileCta=selOpen?{on:true,qr:true,label:'이용자 QR 스캔하고 이용 시작',note:'QR을 인증하면 확인 화면이 열려요. 조건을 보고 직접 ‘이용 등록’을 눌러야 이용이 시작돼요.'}
+      :selTeam?{on:true,qr:true,label:'QR 인증 후 팀원으로 합류',note:'첫 이용자가 지정한 팀원만 합류할 수 있어요. 지정 명단은 QR 인증 뒤 확인 화면에서 검사해요.'}
+      :selPending?{on:true,qr:true,label:'QR 인증 후 빈자리 확인 요청',note:'만료 기록이 있는 자리예요. QR 인증 뒤 확인 화면에서 익명 확인 요청(하루 최대 2회)을 보낼 수 있어요. 빈자리라는 뜻은 아니에요.'}
+      :selMine?{on:true,qr:false,label:'내 자리에서 연장·퇴실하기',note:'연장·퇴실은 내 자리 화면에서 QR을 다시 인증해 진행해요.'}
+      :{on:false,qr:true,label:selectedUnit?'지금은 이용할 수 없는 자리예요':'좌석을 먼저 선택해 주세요',note:selectedUnit?'이용 중이거나 운영 중지된 자리는 QR로 등록할 수 없어요.':'좌석을 고르면 자리 상태에 맞는 안내와 버튼이 나타나요.'};
+    const teamNeed=Math.max(0,(Number(groupCount)||1)-1),teamPicked=teamIds.slice(0,teamNeed);
+    function toggleTeam(id){setTeamIds(prev=>{const base=prev.slice(0,teamNeed);return base.includes(id)?base.filter(x=>x!==id):base.length>=teamNeed?base:[...base,id];});}
+    const teamPicker=teamNeed>0?<fieldset className="mt-3"><legend className="mb-1.5 text-xs font-semibold">함께 이용할 팀원 선택 ({teamPicked.length}/{teamNeed})</legend><div className="space-y-1.5">{students.filter(x=>x.id!==userId).map(x=>{const checked=teamPicked.includes(x.id);return <label key={x.id} className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-xs"><input type="checkbox" checked={checked} disabled={!checked&&teamPicked.length>=teamNeed} onChange={()=>toggleTeam(x.id)}/>{x.name} · {x.number}</label>;})}</div><p className="mt-2 text-[10px] leading-4 text-muted">지정한 팀원의 QR만 이 테이블에 합류할 수 있어요. 팀원 명단은 시연용 가상 계정이며, 실제 서비스에는 학교 계정 연동이 필요해요.</p></fieldset>:null;
+    function qrNav(){
+      if(selectedUnit&&!selMine){
+        if(selOpen||selTeam){startQr(selectedUnit.id,'register');return;}
+        if(statusOf(db,selectedUnit,now)==='pending'){startQr(selectedUnit.id,'auth');return;}
+        notify('현재 선택된 자리는 이용 중이거나 이용 불가 상태입니다.');
+        return;
+      }
+      if(myUnit){setMobilePage('mine');return;}
+      startQr('','auth');
+    }
+    const mobileCard=selectedUnit&&selectedUnit.spaceId===spaceId?<section className="rounded-2xl bg-[#edf3e7] p-4" aria-live="polite">
+      <div className="flex items-center gap-3"><strong className="text-xl text-teal">{sid(selectedUnit.id)}</strong><div className="min-w-0 flex-1"><p className="text-sm font-bold">{selOpen?'지금 앉아도 돼요 (시연 데이터상)':selMine?'내가 이용 중인 자리예요':selTeam?'지정된 팀원만 앉을 수 있어요':selPending?'아직 앉을 수 없어요 · 퇴실 확인 전':'앉을 수 없어요 · '+unitLabel(db,selectedUnit,now)}</p><p className="mt-0.5 text-[11px] text-muted">{selOpen?'현장에서 QR 인증 후 이용할 수 있어요.':selMine?'연장·퇴실은 내 자리에서 할 수 있어요.':selTeam?'지정된 팀원만 합류할 수 있어요.':selPending?'QR 인증 후 익명 확인 요청을 보낼 수 있어요. 상대방 정보는 공개하지 않아요.':'상대방 정보는 공개하지 않아요.'}</p></div><button type="button" aria-label="선택 해제" onClick={()=>setSelectedId(null)} className="rounded-lg p-1.5 text-muted"><X className="h-4 w-4" aria-hidden="true"/></button></div>
+      {selOpen&&selectedUnit.type==='table'&&<p className="mt-3 rounded-lg bg-white/70 p-3 text-[11px] leading-5 text-muted">공동 테이블이에요. QR 인증 뒤 확인 화면에서 이용 인원과 함께할 팀원을 지정해요.</p>}
+      {relevantReports.map(r=><ReportPanel key={r.id} report={r}/>)}
+      {openReport(db,selectedUnit.id)&&!relevantReports.some(r=>r.id===openReport(db,selectedUnit.id).id)&&<p className="mt-3 rounded-lg bg-[#fff0d7] p-3 text-xs leading-5 text-[#864607]">다른 학생의 확인 요청이 진행 중입니다.</p>}
+    </section>:null;
+    return <AppContext.Provider value={context}><div className={view==='web'?'min-h-[100dvh] lg:flex':'min-h-[100dvh]'}>
+      {view==='web'&&<>
+        {menuOpen&&<button type="button" onClick={()=>setMenuOpen(false)} aria-label="메뉴 닫기" className="fixed inset-0 z-30 bg-ink/40 lg:hidden"/>}
+        <aside className={`${menuOpen?'flex':'hidden'} fixed inset-y-0 left-0 z-40 w-60 flex-col overflow-y-auto border-r border-line bg-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:shrink-0`}>
+          <a href={location.pathname} className="flex items-center gap-3 px-6 py-8 text-brand"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-white"><BookIcon className="h-6 w-6"/></span><span><span className="block text-xl font-bold">한동자리</span><span className="block text-[11px] text-muted">한동대학교 학습공간 서비스</span></span></a>
+          <p className="px-6 pb-3 pt-4 text-[11px] text-muted">오석관 · 교내 학습공간</p>
+          <div className="px-6 pb-3"><CampusGuide/></div>
+          <nav aria-label="주 메뉴" className="px-4">{(()=>{const btn=([id,Icon,label])=><button type="button" key={id} onClick={()=>{setPage(id);setMenuOpen(false);}} aria-current={page===id?'page':undefined} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-sm font-semibold ${page===id?'bg-[#edf3e8] text-brand':'text-muted hover:bg-paper'}`}><Icon className="h-[18px] w-[18px]" aria-hidden="true"/>{label}{page===id&&<span className="ml-auto h-1.5 w-1.5 rounded-full bg-brand"/>}</button>;return <><div className="space-y-2">{[['seats',Grid,'좌석 현황'],['mine',User,'내 자리'],['history',Clock,'내 이용 기록']].map(btn)}</div><div className="mt-6 rounded-xl border border-dashed border-[#d99a48] bg-[#fff9ee] p-2"><p className="px-2 pb-1.5 pt-1 text-[10px] font-bold text-[#94550b]">시연자 전용 · 권한 구분 없음</p><div className="space-y-1">{[['admin',Settings,'운영 관리'],['logs',File,'운영 로그']].map(btn)}</div></div></>;})()}</nav>
+          <div className="mt-auto p-4">
+            <div className="mt-8 rounded-xl bg-paper p-4"><h2 className="flex items-center gap-2 text-sm font-bold"><Phone className="h-4 w-4" aria-hidden="true"/>모바일에서 QR로 이용하세요</h2><p className="mt-2 text-xs leading-5 text-muted">이용자 QR을 읽고 등록·연장·퇴실을 진행합니다.</p><a href={alternateUrl} target="_blank" rel="noopener" className="mt-4 flex items-center gap-2 text-xs font-bold text-teal hover:underline">모바일 화면 새 탭으로 열기<ExternalLink className="h-3.5 w-3.5" aria-hidden="true"/></a></div>
+            <p className="mb-2 mt-5 text-[11px] text-muted">시연 시간 · 다른 탭에도 적용</p>
+            <div className="flex gap-2"><button type="button" onClick={()=>changeTime(10)} className="flex-1 rounded-lg border border-line py-2 text-xs hover:bg-paper">10분 앞으로</button><button type="button" onClick={()=>changeTime(null)} className="flex-1 rounded-lg border border-line py-2 text-xs hover:bg-paper">현재 시각</button></div>
+            <button type="button" onClick={()=>setUtility('reset')} className="mt-2 w-full rounded-lg border border-line py-2 text-xs text-red-700 hover:bg-red-50">처음 상태로 복원</button>
+            <p className="mt-4 text-[10px] leading-5 text-muted">학교 공식 인증·위치 검증 미구현<br/>같은 브라우저 탭 연결용 프로토타입</p>
+          </div>
+        </aside>
+      </>}
+      <div className="min-w-0 flex-1">
+        <div role="note" className="bg-[#fff6e8] px-4 py-1.5 text-center text-[11px] font-semibold text-[#864607]">시연용 프로토타입 · 가상 데이터이며 실시간 좌석 현황이 아닙니다</div>
+        <header className={`border-b border-line ${view==='mobile'?'hidden':'bg-white'}`}>
+          <div className={`mx-auto flex flex-wrap items-center justify-between gap-3 ${view==='web'?'max-w-[1440px] px-5 py-4 md:px-8':'max-w-[450px] px-5 py-2.5'}`}>
+            <div className="flex items-center gap-3">
+              {view==='web'?<><button type="button" aria-label="메뉴 열기" aria-expanded={menuOpen} onClick={()=>setMenuOpen(true)} className="rounded-lg p-1 lg:hidden"><Menu className="h-5 w-5" aria-hidden="true"/></button><p className="text-xs text-muted">한동대학교 <ChevronRight className="mx-1 inline h-3 w-3" aria-hidden="true"/><span className="text-ink">{page==='admin'?'운영 관리 · 시연자 전용':page==='logs'?'운영 로그 · 시연자 전용':'학습공간 안내'}</span></p></>:<span className="text-[10px] font-semibold text-muted">모바일 시연 화면</span>}
+              {view==='web'&&<div className="flex rounded-lg bg-paper p-1" role="group" aria-label="화면 전환">{[['web','웹'],['mobile','모바일']].map(([id,label])=><button type="button" key={id} aria-pressed={view===id} onClick={()=>setMode(id)} className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${view===id?'bg-white text-brand shadow-sm':'text-muted hover:bg-white'}`}>{label}</button>)}</div>}
+            </div>
+            <div className="flex items-center gap-2">
+              {view==='web'&&<><label htmlFor="user-select" className="sr-only">조회할 시연 계정 · 다른 탭과 공유</label><select id="user-select" value={userId} onChange={e=>changeUser(e.target.value)} className="max-w-[100px] rounded-md bg-transparent py-1 text-xs font-semibold">{students.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}</select></>}
+              <button type="button" onClick={()=>setUtility('settings')} aria-label="시연 안내와 설정" className="rounded-md p-1.5 text-muted hover:bg-paper"><Settings className="h-4 w-4" aria-hidden="true"/></button>
+            </div>
+          </div>
+        </header>
+        {storageError&&<div role="alert" className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-xs leading-5 text-amber-900">브라우저 저장 공간에 접근할 수 없습니다. 저장·탭 동기화가 되지 않을 수 있습니다. 사이트 저장소 설정을 확인해 주세요.</div>}
+
+        {view==='mobile'?<div className="mobile-shell relative mx-auto min-h-[calc(100dvh-58px)] max-w-[450px] border-x border-line/60">
+          <header className="flex items-center justify-between px-6 pb-3 pt-6">
+            {mobilePage==='home'?<h1 className="text-[22px] font-bold">한동자리</h1>:<div className="flex items-center gap-3"><button type="button" aria-label="공간 찾기로 돌아가기" onClick={()=>{setSelectedId(null);setMobilePage('home');}} className="-ml-2 rounded-lg p-2 hover:bg-paper"><ChevronRight className="h-5 w-5 rotate-180" aria-hidden="true"/></button><h1 className="text-lg font-bold">{mobilePage==='seats'?'좌석 현황':'내 자리'}</h1></div>}
+            <button type="button" aria-label={mobilePage==='home'?'내 알림 보기':'시연 안내 및 설정 열기'} title={mobilePage==='home'?'내 알림 보기':'시연 안내 및 설정'} onClick={()=>setUtility(mobilePage==='home'?'notices':'settings')} className="rounded-lg p-2 text-ink hover:bg-paper">{mobilePage==='home'?<Bell className="h-5 w-5" aria-hidden="true"/>:<Settings className="h-5 w-5" aria-hidden="true"/>}</button>
+          </header>
+          <main className="space-y-5 px-6 pb-32 pt-3">
+            {mobilePage==='home'?<>
+              <div><h2 className="text-[25px] font-bold leading-tight">지금, 나에게 맞는 자리.</h2><p className="mt-3 text-xs text-muted">시연용 가상 데이터로 공간 6곳의 이용 흐름을 체험해요. 실제 빈자리 현황이 아니에요.</p></div>
+              <button type="button" onClick={()=>selectSpace(spaceId||'library1')} className="flex w-full items-center justify-between gap-3 rounded-[20px] bg-deep px-5 py-4 text-left text-white hover:bg-brand"><span><strong className="block text-sm">공간에 도착하셨나요?</strong><span className="mt-1 block text-xs text-white/75">빈자리를 선택하고 현장에서 QR을 스캔해요.</span></span><span className="rounded-[14px] bg-accent p-2.5 text-deep"><QrIcon className="h-6 w-6"/></span></button>
+              <section>
+                <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">어디에서 공부할까요?</h2><span className="text-[10px] text-muted">시연 가정 · 실제 현황 아님</span></div>
+                <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="학습공간 유형">{['전체','개인 학습','공동 학습','자유 배치'].map(c=><button key={c} type="button" aria-pressed={category===c} onClick={()=>setCategory(c)} className={`rounded-full border px-3.5 py-2 text-[11px] ${category===c?'border-deep bg-deep font-semibold text-white':'border-line bg-white text-muted hover:bg-paper'}`}>{c}</button>)}</div>
+                <div className="space-y-2.5">{spaces.filter(s=>category==='전체'||s.category===category).map(s=><button key={s.id} type="button" onClick={()=>selectSpace(s.id)} className="flex w-full items-center gap-3 rounded-[18px] border border-line bg-white p-4 text-left hover:bg-[#f0f5ed]">
+                  <span className={`flex h-12 w-11 shrink-0 items-center justify-center rounded-xl ${s.type==='table'?'bg-[#f6f0e4]':s.type==='zone'?'bg-[#e9f0f4]':'bg-[#eef3e7]'}`}>{s.type==='table'?<MessageSquare className="h-5 w-5" aria-hidden="true"/>:s.type==='zone'?<Layers className="h-5 w-5" aria-hidden="true"/>:s.note==='컴퓨터 사용 가능'?<Monitor className="h-5 w-5" aria-hidden="true"/>:<BookIcon/>}</span>
+                  <span className="min-w-0 flex-1"><strong className="block text-[13px]">{s.name}</strong><span className="mt-1 block text-[11px] text-muted">{s.location} · {s.type==='table'?'4인 테이블':s.type==='zone'?'자유 배치 구역':s.category}</span>{s.note&&<span className="mt-1.5 inline-block rounded bg-[#edf3e7] px-1.5 py-0.5 text-[10px] font-semibold text-brand">{s.note}</span>}</span>
+                  <span className="shrink-0 text-right"><span className="text-2xl font-semibold tabular-nums text-teal">{nf.format(available(s))}<span className="ml-0.5 text-[10px] font-normal">{s.capacity>1?'명':'석'}</span></span><span className="mt-1 block text-[10px] text-muted">시연 설정 {nf.format(s.count*s.capacity)}{s.capacity>1?'명':'석'} 중 · 실시간 아님</span></span>
+                </button>)}</div>
+              </section>
+              {category==='전체'&&(()=>{const others=campusDirectory.flatMap(g=>g.places.filter(([n])=>!seatManaged.has(n)).map(([n,d])=>({n,d,loc:`${g.building} ${g.floor}`})));return others.length?<section><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-bold">좌석 현황 없는 공간</h2><span className="text-[10px] text-muted">안내만 · GLS 공식</span></div><ul className="divide-y divide-line rounded-[18px] border border-line bg-white">{others.map(o=><li key={o.n} className="flex items-start justify-between gap-3 px-4 py-3 text-xs"><span><strong className="block text-[13px]">{o.n}</strong><span className="mt-0.5 block text-[11px] text-muted">{o.loc}</span></span><span className="max-w-[50%] text-right text-muted">{o.d}</span></li>)}</ul><p className="mt-2 text-[10px] leading-4 text-muted">이 공간들은 좌석 등록 대상이 아니에요. 이용 방법은 현장 안내를 확인해 주세요.</p></section>:null;})()}<SourceLegend/><p className="text-[10px] leading-5 text-muted">공간을 고르고 좌석에 앉아 QR을 인증하면 확인 화면이 열려요. 조건을 보고 직접 등록해야 이용이 시작돼요.</p>
+              <CampusGuide compact/>
+            </>:mobilePage==='seats'?<>
+              <div className="flex items-start justify-between gap-3"><div><h2 className="text-[24px] font-bold">{space.name}</h2><p className="mt-2 text-[11px] leading-5 text-muted">{space.location}<span className="ml-1"><SourceTag official/></span> · {space.category} · 총 {space.count}{space.capacity>1?'개 관리 단위':'석'}<span className="ml-1"><SourceTag/></span></p></div><div className="shrink-0 text-right"><p className="text-[32px] font-semibold leading-none tabular-nums text-teal">{nf.format(available(space))}</p><p className="mt-1 text-[11px] text-teal">{space.capacity>1?'명':'석'} 시연 데이터상 가능 · 실시간 아님</p></div></div>
+              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="공간 바꾸기">{spaces.map(sp=><button key={sp.id} type="button" aria-pressed={sp.id===spaceId} onClick={()=>selectSpace(sp.id)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] ${sp.id===spaceId?'border-deep bg-deep font-semibold text-white':'border-line bg-white text-muted'}`}>{sp.name.replace('(학카)','')}</button>)}</div>
+              <SeatMap mobile/><SourceLegend/>
+              <div className="flex items-start gap-2 text-[11px] leading-5 text-muted"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><p>QR 인증 기록 기준이에요.<br/>‘만료 · 퇴실 대기’는 이용 시간이 끝났지만 퇴실 확인 전인 자리예요. 빈자리라는 뜻은 아니에요.</p></div>
+              {mobileCard}
+              <div className="fixed inset-x-0 z-20 mx-auto max-w-[450px] space-y-1.5 border-t border-line bg-white/95 px-5 py-3 backdrop-blur" style={{bottom:'calc(68px + env(safe-area-inset-bottom,0px))'}}>{selectedUnit&&<p className="text-[11px] text-muted">선택한 자리 <strong className="text-sm text-ink">{sid(selectedUnit.id)}</strong></p>}<button type="button" disabled={!mobileCta.on} onClick={qrNav} className={`${primary} w-full`}>{mobileCta.qr&&<QrIcon className="h-5 w-5"/>}{mobileCta.label}</button><p className="text-center text-[10px] leading-4 text-muted">{mobileCta.note}</p></div><div aria-hidden="true" className="h-28"/>
+            </>:<>
+              <div><h2 className="text-[24px] font-bold">지금은, 나만의 집중 시간.</h2><p className="mt-3 text-xs text-muted">내 이용 시간과 이용 기록을 확인해요.</p></div>
+              <div className="flex items-center gap-2 rounded-xl border border-[#dbe5d2] bg-[#edf3e7] px-3.5 py-2.5 text-[11px] leading-4 text-brand"><CheckCircle className="h-4 w-4 shrink-0" aria-hidden="true"/>일시 이석 시 별도 조작 없이 기존 이용 시간 내 자유롭게 이용 가능</div>
+              <MySeatCard mobile/>
+              {myUnit&&<><div className="grid grid-cols-2 gap-2.5"><button type="button" onClick={()=>startQr(myUnit.id,'extend')} className={primary}><Plus className="h-5 w-5" aria-hidden="true"/>이용 연장</button><button type="button" onClick={()=>startQr(myUnit.id,'checkout')} className={secondary}><LogOut className="h-4 w-4" aria-hidden="true"/>퇴실하기</button></div><p className="flex items-center justify-center gap-1.5 text-[11px] text-muted"><QrIcon className="h-4 w-4"/>연장·퇴실은 이용자 QR 재인증이 필요해요.</p></>}
+              {warnings>=5&&<p role="status" className="rounded-lg bg-red-50 p-3 text-xs leading-5 text-red-800">이번 학기 신규 등록이 제한된 시연 상태입니다. 기존 이용의 퇴실은 가능합니다.</p>}
+              <div className="divide-y divide-line">{[['history',Clock,'이용 내역 보기'],['rules',BookIcon,'이용 방법과 규칙'],['notices',Bell,'알림과 익명 확인 요청']].map(([id,Icon,label])=><button type="button" key={id} onClick={()=>setUtility(id)} className="flex w-full items-center gap-3 py-4 text-sm hover:bg-paper"><Icon className="h-4 w-4 text-muted" aria-hidden="true"/><span className="flex-1 text-left">{label}</span><ChevronRight className="h-4 w-4 text-muted" aria-hidden="true"/></button>)}</div>
+            </>}
+          </main>
+          <nav aria-label="모바일 하단 메뉴" className="safe-bottom fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-[450px] justify-around border-x border-t border-line bg-white px-5 pt-2">
+            {[['home','공간 찾기',Home,()=>{setSelectedId(null);setMobilePage('home');},mobilePage!=='mine'],['qr','이용자 QR',QrIcon,qrNav,false],['mine','내 자리',Clock,()=>setMobilePage('mine'),mobilePage==='mine']].map(([id,label,Icon,go,on])=><button type="button" key={id} onClick={go} aria-current={on?'page':undefined} className={`flex min-w-[75px] flex-col items-center gap-1 p-1 text-[10px] ${on?'font-bold text-teal':'text-muted'}`}><span className={`rounded-full px-4 py-1 ${id==='qr'?'bg-deep text-white':on?'bg-[#e3f0dc]':''}`}><Icon className="h-5 w-5" aria-hidden="true"/></span>{label}</button>)}
+          </nav>
+        </div>:<main className="mx-auto max-w-[1440px] px-5 py-7 md:px-8 md:py-9">
+          <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+            <div><p className="mb-2 text-xs text-muted">한동대학교 · 교내 학습공간</p><h1 className="text-3xl font-bold tracking-tight">{page==='admin'?'좌석 운영 관리 · 시연자 전용':page==='logs'?'운영 로그 · 시연자 전용':page==='history'?'내 이용 기록':page==='mine'?'내 자리':'나의 몰입을 위한 자리'}</h1><p className="mt-2 text-sm leading-6 text-muted">{page==='admin'?'공간별 운영과 예외 상황을 관리하는 가상 데이터 시연 화면입니다.':page==='logs'?'익명 요청부터 응답·사진 확인·처리까지 기록을 확인하세요.':'모든 학생에게 공정하고 예측 가능한 학습공간 정보를 제공하는 스마트 좌석 안내 시스템입니다.'}</p></div>
+            <button type="button" onClick={handleRefresh} disabled={refreshing} className={secondary}>{refreshing?<Loader2 className="h-4 w-4 animate-spin" aria-hidden="true"/>:<RefreshCw className="h-4 w-4" aria-hidden="true"/>}{refreshing?'확인 중…':'현황 새로고침'}</button>
+          </div>
+          <div className="mb-6 flex items-center gap-2 rounded-xl border border-[#dbe5d2] bg-[#edf3e7] px-4 py-3 text-xs leading-5 text-brand"><CheckCircle className="h-4 w-4 shrink-0" aria-hidden="true"/>일시 이석 시 별도 조작 없이 기존 이용 시간 내 자유롭게 이용 가능</div>
+          {page==='history'?<HistoryList/>:page==='admin'?<Admin/>:page==='logs'?<section className="rounded-2xl border border-line bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-5"><h2 className="font-bold">자동화·원격 운영 기록</h2><button type="button" onClick={downloadLogs} className={secondary}><Download className="h-4 w-4" aria-hidden="true"/>CSV 다운로드</button></div>
+            <IdentityReveal/>
+            {db.audit.length?<ul className="divide-y divide-line">{db.audit.slice().reverse().map(a=><li key={a.id} className="flex flex-wrap justify-between gap-3 p-5"><div className="min-w-0"><p className="text-sm font-semibold">{a.seatId} · {a.type}</p><p className="mt-1 break-words text-xs leading-5 text-muted">{a.detail}</p></div><time className="shrink-0 text-xs tabular-nums text-muted">{stamp(a.at)}</time></li>)}</ul>:<p className="p-10 text-center text-sm text-muted">아직 운영 기록이 없습니다. QR 인증이나 좌석 운영을 진행하면 기록됩니다.</p>}
+          </section>:page==='mine'?<div className="grid items-start gap-6 lg:grid-cols-2"><div className="space-y-5"><MySeatCard/></div><div className="space-y-5"><section className="rounded-2xl border border-line bg-white p-5"><h2 className="mb-4 font-bold">내 알림과 확인 요청</h2>{myReports.length?myReports.map(r=><button type="button" key={r.id} onClick={()=>goSeat(r.seatId)} className="mb-2 flex w-full items-center justify-between rounded-xl bg-paper p-4 text-left text-sm hover:bg-[#edf3e7]"><span>{r.seatId} · 익명 확인 요청</span><ChevronRight className="h-4 w-4" aria-hidden="true"/></button>):<p className="text-xs text-muted">현재 참여 중인 확인 요청이 없습니다.</p>}<button type="button" onClick={()=>setUtility('notices')} className={`${secondary} mt-4 w-full`}>알림 모두 보기</button></section><HistoryList/></div></div>:<>
+            <section aria-label="학습공간별 현황" className="mb-7 grid grid-cols-2 gap-3 xl:grid-cols-4">{spaces.map(s=><button type="button" key={s.id} onClick={()=>{setSpaceId(s.id);setFilter('all');}} aria-pressed={s.id===spaceId} className={`rounded-2xl border bg-white p-4 text-left shadow-soft md:p-5 ${s.id===spaceId?'border-teal ring-1 ring-teal':'border-line hover:bg-[#f0f5ed]'}`}><h2 className="text-xs font-medium text-muted">{s.name}</h2><p className="mt-4 text-3xl font-semibold tabular-nums text-teal">{available(s)}<span className="ml-1 text-sm font-normal text-muted">{s.capacity>1?'명':'석'}</span></p><p className="mt-2 text-[10px] text-muted">{s.type==='zone'?'추가 입장 가능':s.category} · {s.count}{s.capacity>1?'개 관리 단위':'석'} · 시연 가정 · 실시간 아님</p></button>)}</section>
+            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_310px]"><div className="space-y-4"><SeatMap/><SourceLegend/><p className="flex flex-wrap justify-between gap-2 text-[11px] text-muted"><span>● 같은 브라우저 탭 간 자동 반영</span><span>{df.format(now)} {time(now)} 기준</span></p>{space.type==='zone'&&<p className="rounded-xl border border-line bg-white p-4 text-xs leading-6 text-muted">구역 내 만료 기록은 퇴실 확인 전까지 정원에 포함합니다. 다른 이용자의 시간이 만료되었더라도 남은 정원에는 새로 등록할 수 있습니다.</p>}</div><div className="space-y-5"><MySeatCard/><section className="rounded-2xl border border-line bg-white p-5"><h2 className="mb-3 flex items-center gap-2 text-sm font-bold"><Info className="h-4 w-4 text-teal" aria-hidden="true"/>QR 이용 안내</h2><p className="text-xs leading-6 text-muted">빈자리를 선택한 뒤 이용자 QR을 인증하면 확인 화면이 열리고, 조건을 확인한 뒤 직접 등록 버튼을 눌러야 이용이 시작됩니다. 좌석을 고르기 전에 QR부터 인증했다면, 인증 뒤에 좌석을 선택할 수 있어요.</p><button type="button" onClick={()=>startQr()} className={`${primary} mt-4 w-full`}><QrIcon className="h-4 w-4"/>이용자 QR 먼저 인증</button><a href={alternateUrl} target="_blank" rel="noopener" className="mt-4 flex items-center justify-center gap-2 text-xs font-bold text-teal hover:underline">모바일 화면 새 탭으로 열기<ExternalLink className="h-3 w-3" aria-hidden="true"/></a></section></div></div>
+          </>}
+          <footer className="mt-8 flex flex-wrap justify-between gap-3 border-t border-line pt-5 text-[11px] leading-5 text-muted"><p>한동자리 · 더 나은 배움을 위한 공간</p><p>프로토타입 · 같은 출처·브라우저 프로필의 탭만 연결됩니다.<br/>별도 기기 연결·중복 배정 방지·권한 검증에는 공통 서버가 필요합니다.</p></footer>
+        </main>}
+      </div>
+
+      {qrOpen&&<QrReader full key={scanVersion} onDecoded={onQrDecoded} onClose={()=>setQrOpen(false)}/>}
+      {auth&&!qrOpen&&<Modal title="QR 인식 완료 · 이용 확인" onClose={()=>setAuth(null)}>
+        <div className="mb-5 flex items-center gap-3 rounded-xl bg-[#edf3e7] p-4"><CheckCircle className="h-7 w-7 text-teal" aria-hidden="true"/><div><p className="font-bold">{student.name}님의 QR을 읽었어요</p><p className="mt-1 text-[11px] text-muted">{student.number} · 가상 계정 식별</p></div></div>
+        <p className="mb-3 rounded-lg bg-paper p-3 text-[11px] leading-5">인증 계정 <strong>{student.name}</strong> · 처리 대상 <strong>{authUnit?authUnit.id:'아직 선택 안 함'}</strong>{auth.intent&&<> · 요청 작업 <strong>{auth.intent==='register'?'이용 등록':auth.intent==='extend'?'연장':'퇴실'}</strong></>}</p><label htmlFor="auth-target" className="mb-2 block text-xs font-semibold">이용할 좌석·테이블·구역</label>
+        <select id="auth-target" data-autofocus value={auth.seatId} onChange={e=>{setAuth(a=>({...a,seatId:e.target.value,immediateReportId:null,intent:null}));setTeamIds([]);setGroupCount(1);}} className="mb-5 w-full rounded-xl border border-line bg-white p-3 text-sm"><option value="">관리 단위를 선택해 주세요</option>{spaces.map(s=><optgroup key={s.id} label={s.name}>{db.units.filter(u=>u.spaceId===s.id).sort((a,b)=>a.id.localeCompare(b.id)).map(u=><option key={u.id} value={u.id}>{u.id} · {unitLabel(db,u,now)}</option>)}</optgroup>)}</select>
+        {authUnit&&<>
+          <div className="mb-5 flex items-center justify-between gap-3"><div><h3 className="text-2xl font-bold">{authUnit.id}</h3><p className="mt-1 text-xs text-muted">{spaceOf(authUnit).name}</p></div><span className="max-w-[180px] text-right text-xs font-semibold text-teal">{unitLabel(db,authUnit,now)}</span></div>
+          {authMine?<>
+            <p className="mb-2 text-xs text-muted">종료 예정 {time(authMine.end)}</p>{auth.intent&&<p className="mb-4 rounded-lg bg-paper p-3 text-[11px] leading-5 text-muted">QR 인식만으로는 처리되지 않아요. 아래 버튼을 눌러 직접 확인해 주세요.</p>}
+            {auth.intent!=='checkout'&&<><button type="button" disabled={!!authExtensionError} onClick={()=>performAction('extend')} className={`${primary} w-full`}><Plus className="h-4 w-4" aria-hidden="true"/>2시간 연장 · 오늘 {extensionCount}/10회</button>
+            {authExtensionError&&<p className="mt-2 text-xs leading-5 text-muted">{authExtensionError}</p>}</>}
+            {auth.intent!=='extend'&&<button type="button" onClick={()=>performAction('checkout')} className={`${auth.intent==='checkout'?primary:`${secondary} mt-3`} w-full`}>퇴실하기</button>}
+            {authUnit.type==='table'&&<p className="mt-3 text-xs leading-5 text-muted">연장은 같은 팀 전체에 적용하며 횟수는 처리한 본인에게만 반영합니다. 퇴실은 각자 인증합니다.</p>}
+          </>:<>
+            {!authJoinError?<>
+              {authUnit.type==='table'&&!authUnit.holds.length&&<div className="mb-4"><label htmlFor="group-count" className="mb-2 block text-xs font-semibold">본인을 포함한 총 이용 인원</label><select id="group-count" value={groupCount} onChange={e=>setGroupCount(Number(e.target.value))} className="w-full rounded-lg border border-line bg-white p-3 text-sm">{[1,2,3,4].map(n=><option key={n} value={n}>{n}명</option>)}</select><p className="mt-2 text-xs leading-5 text-muted">팀원은 30분 안에 같은 테이블에서 각자의 QR로 등록합니다. 전원 인증 또는 마감 후 2시간이 시작됩니다.</p>{teamPicker}</div>}
+              {authUnit.holds.length>0&&<p className="mb-4 rounded-xl bg-paper p-4 text-xs leading-6">지정된 팀원 명단에 있는 계정만 등록할 수 있어요. 인증 마감까지 {countdown(authUnit.holds[0].deadline-now)}</p>}
+              {authUnit.type==='zone'&&<p className="mb-4 rounded-xl bg-paper p-4 text-xs leading-6">추가 입장 가능 {availableSlots(authUnit)}명 · 만료된 기존 이용 기록은 그대로 유지합니다. 등록하면 본인만 2시간 이용을 시작합니다.</p>}
+              <button type="button" disabled={authUnit.type==='table'&&!authUnit.holds.length&&teamNeed>0&&teamPicked.length!==teamNeed} onClick={()=>performAction('register',auth.immediateReportId)} className={`${primary} w-full`}><Check className="h-4 w-4" aria-hidden="true"/>{authUnit.type==='zone'?'이 구역 이용 등록':authUnit.holds.length?'팀원으로 개별 이용 등록':'이 자리 이용 등록'}</button>
+              <p className="mt-3 text-center text-[11px] text-muted">QR 인식만으로는 좌석을 점유하지 않습니다.</p>
+            </>:<p role="status" className="rounded-xl bg-paper p-4 text-sm leading-6 text-muted">{authJoinError}</p>}
+            {canRequest&&<div className="mt-4 border-t border-line pt-4"><p className="mb-3 text-xs leading-5 text-muted">{authUnit.type==='zone'?'추가 입장과 별개로, 만료된 기존 이용 기록에 대한 확인을 요청할 수 있습니다.':'시간이 만료되어도 퇴실을 확인하기 전에는 재배정하지 않습니다.'}</p><button type="button" onClick={createReport} className={`${secondary} w-full`}>익명 빈자리 확인 요청 · 하루 최대 2회</button></div>}
+          </>}
+        </>}
+        <p className="mt-5 border-t border-line pt-4 text-[10px] leading-5 text-muted">같은 계정의 좌석 변경은 인증을 유지합니다. 계정·시연 시간 변경은 인증을 해제합니다. 연장은 QR 재인증 뒤 이 화면의 ‘연장’ 버튼을 눌러야 처리되며, 만료 전에는 기존 종료 시각에서, 만료 후에는 처리 시각에서 2시간을 더합니다. 만료 후 계산 방식은 시연 가정입니다.</p>
+      </Modal>}
+
+      {view==='web'&&selectedUnit&&!auth&&!qrOpen&&<Modal title="좌석 상세" onClose={()=>{setSelectedId(null);setPhoto(null);}}>
+        <div className="mb-5 flex items-center justify-between gap-3 rounded-xl bg-paper p-5"><div><p className="mb-1 text-xs text-muted">{spaceOf(selectedUnit).name}</p><h3 className="text-3xl font-bold">{selectedUnit.id}</h3></div><span className="max-w-[170px] text-right text-xs font-semibold text-teal">{unitLabel(db,selectedUnit,now)}</span></div>
+        <dl className="mb-5 space-y-3 text-xs">
+          <div className="flex justify-between"><dt className="text-muted">관리 단위</dt><dd>{selectedUnit.type==='table'?'공동 테이블':selectedUnit.type==='zone'?'자유 배치 구역':selectedUnit.type==='desk'?'고정 책상':'개인 좌석'}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">현재 이용 기록 / 정원</dt><dd className="tabular-nums">{live(selectedUnit).length} / {selectedUnit.capacity}명</dd></div>
+          {selectedUnit.type==='zone'&&<div className="flex justify-between"><dt className="text-muted">추가 입장 가능</dt><dd className="font-bold tabular-nums text-teal">{availableSlots(selectedUnit)}명</dd></div>}
+          {selectedUnit.holds.length>0&&<div className="flex justify-between"><dt className="text-muted">팀원 인증 마감</dt><dd className="tabular-nums">{countdown(selectedUnit.holds[0].deadline-now)}</dd></div>}
+          {selectedUnit.type==='zone'&&live(selectedUnit).some(s=>Number.isFinite(s.end)&&s.end<=now)&&<div className="flex justify-between"><dt className="text-muted">만료 후 퇴실 대기</dt><dd>{live(selectedUnit).filter(s=>Number.isFinite(s.end)&&s.end<=now).length}명 · 정원에 포함</dd></div>}
+        </dl>
+        {page==='admin'&&view==='web'?<>
+          <button type="button" disabled={!!live(selectedUnit).length||!!selectedUnit.holds.length} onClick={()=>toggleUnit(selectedUnit)} className={`${secondary} w-full`}>{selectedUnit.enabled===false?<Unlock className="h-4 w-4" aria-hidden="true"/>:<Lock className="h-4 w-4" aria-hidden="true"/>}{selectedUnit.enabled===false?'운영 재개':'운영 중지'}</button>
+          <button type="button" onClick={()=>replaceQr(selectedUnit)} className={`${secondary} w-full`}><QrIcon className="h-4 w-4"/>QR 교체 기록 (현재 v{selectedUnit.qrVersion||1})</button>
+        </>:<button type="button" disabled={selectedUnit.enabled===false} onClick={()=>startQr(selectedUnit.id)} className={`${primary} w-full`}><QrIcon className="h-5 w-5"/>{live(selectedUnit).some(s=>s.userId===userId)?'QR 재인증 · 연장 / 퇴실':availableSlots(selectedUnit)>0?'QR 인증 후 이용 등록':'QR 인증 · 이용 상태 확인'}</button>}
+        <p className="mt-3 text-[11px] leading-5 text-muted">상대방 이름·학번·연락처는 화면에 공개하지 않습니다. 만료만으로 자동 해제하지 않습니다. 실제 데이터 접근 제한은 아직 없습니다.</p>
+        {relevantReports.map(r=><ReportPanel key={r.id} report={r}/>)}
+        {openReport(db,selectedUnit.id)&&!relevantReports.some(r=>r.id===openReport(db,selectedUnit.id).id)&&<div className="mt-4 rounded-lg bg-[#fff0d7] p-3 text-xs leading-5 text-[#864607]">다른 학생의 확인 요청이 진행 중입니다. 참여하지 않은 이용자에게 대화는 표시하지 않습니다.</div>}
+        <div className="mt-5 flex gap-2 border-t border-line pt-4"><button type="button" onClick={()=>reportFault(selectedUnit,'좌석 고장')} className="flex-1 rounded-lg bg-paper py-2.5 text-[11px] text-muted hover:bg-line">좌석 고장 신고</button></div>
+        {openReport(db,selectedUnit.id)&&<button type="button" onClick={()=>changeTime(10)} className="mt-3 w-full rounded-lg border border-dashed border-line py-2.5 text-[11px] text-muted hover:bg-paper">시연 도구 · 10분 경과</button>}
+      </Modal>}
+
+      {utility&&!qrOpen&&<Modal title={utility==='settings'?'시연 안내와 설정':utility==='notices'?'내 알림과 확인 요청':utility==='history'?'이용 내역':utility==='warnings'?'경고·이의제기 현황':utility==='bindingScan'?'준비한 QR 읽기':utility==='reset'?'처음 상태로 복원':'이용 방법과 규칙'} onClose={()=>{if(!submitting)setUtility(null);}} wide={utility==='history'}>
+        {utility==='reset'?<div>
+          <div className="mb-4 flex items-start gap-3 rounded-xl bg-red-50 p-4 text-red-800"><AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true"/><p className="text-sm leading-6">시연 데이터를 처음 상태로 되돌립니다. 이 작업은 되돌릴 수 없으며 같은 브라우저의 다른 탭에도 반영됩니다.</p></div>
+          <ul className="mb-5 list-disc space-y-2 pl-5 text-xs leading-5 text-muted"><li>좌석·신고·사진 판정 결과·경고·알림·이용 및 운영 기록 초기화</li><li>직접 연결한 QR 원문 삭제 · 제공된 가상 계정 QR은 계속 사용 가능</li><li>김민준 A-12 이용 중, A-35 만료 상태로 복원</li><li>시연 계정과 시간 초기화 · 진행 중인 인증 해제</li></ul>
+          <div className="grid grid-cols-2 gap-3"><button type="button" data-autofocus onClick={()=>setUtility(null)} className={secondary}>취소</button><button type="button" onClick={resetDemo} className="rounded-xl bg-red-700 px-4 py-3 text-sm font-bold text-white hover:bg-red-800">모두 초기화</button></div>
+        </div>:utility==='bindingScan'?<><p className="mb-4 text-xs leading-6 text-muted">QR을 카메라 또는 이미지로 읽어 연결할 원문을 가져옵니다. 가져온 뒤 계정을 선택하고 저장해 주세요.</p><QrReader onDecoded={text=>{setBindValue(text);setUtility(null);notify('QR 원문을 가져왔습니다. 연결할 계정을 확인하고 저장해 주세요.');}}/></>:utility==='history'?<HistoryList/>:utility==='notices'?<div>
+          {myReports.length>0&&<section className="mb-5"><h3 className="mb-3 text-sm font-bold">참여한 익명 확인 요청</h3>{myReports.map(r=><button type="button" key={r.id} onClick={()=>goSeat(r.seatId)} className="mb-2 flex w-full items-center justify-between rounded-xl bg-[#fff6e8] p-3 text-left text-xs hover:bg-[#ffedcf]"><span>{r.seatId} · {r.status==='waiting'?'응답 대기':r.status==='photo'?'사진 제출 단계':'처리 결과 확인'}</span><ChevronRight className="h-4 w-4" aria-hidden="true"/></button>)}</section>}
+          {myNotices.length?<ul className="space-y-3">{myNotices.map(m=><li key={m.id} className="rounded-xl border border-line p-4"><p className="text-xs leading-6">{m.text}</p><time className="mt-2 block text-[10px] text-muted">{stamp(m.at)}</time></li>)}</ul>:<p className="py-8 text-center text-sm leading-6 text-muted">새 알림이 없습니다. 이용 종료 안내와 확인 요청이 이곳에 표시됩니다.</p>}
+          <p className="mt-4 text-[10px] leading-5 text-muted">알림은 화면 내 기록입니다. 앱이나 브라우저를 닫았을 때 전달되는 기기 알림은 아닙니다.</p>
+        </div>:utility==='warnings'?<div>
+          <p className="mb-4 rounded-xl bg-paper p-4 text-xs leading-6">{semesterLabel(now)} 확정 경고 {warnings}회<br/>이번 학기 만료 후 연장 누적 {lateCount(db,userId,now)}/5회<br/>반복 알림은 경고가 아닙니다. 해당 학기 확정 경고 5회부터 신규 등록을 제한합니다.</p>
+          {myWarnings.length?myWarnings.map(w=><div key={w.id} className="mb-3 rounded-xl border border-line p-4"><p className="text-sm font-semibold">{w.reason}</p><p className="mt-2 text-xs leading-5 text-muted">{stamp(w.at)} · {semesterLabel(w.at)}<br/>{w.status==='confirmed'?'확정':w.status==='review'?'검토 대기 · 확정 아님':'해제'}{semesterKey(w.at)!==semesterKey(now)?' · 이번 학기 집계 제외':''}</p>
+            {!w.appeal&&w.status!=='dismissed'&&<button type="button" onClick={()=>appeal(w)} className={`${secondary} mt-3 w-full text-xs`}>이용 상황 재검토 요청 · 시연</button>}
+            {w.appeal&&<p className="mt-3 text-xs text-muted">이의제기 {w.appealStatus==='pending'?'검토 대기':'검토 완료'}</p>}
+          </div>):<p className="py-6 text-center text-sm text-muted">아직 경고 기록이 없습니다.</p>}
+          <p className="mt-4 text-[10px] leading-5 text-muted">학기 구분은 3~8월과 9~다음 해 2월의 시연 기준입니다. 사진 판정의 경고 확정 기준·이의제기 기한은 학교 정책 확정 전입니다.</p>
+        </div>:utility==='settings'?<div className="space-y-5">
+          <div className="rounded-xl bg-paper p-4 text-xs leading-6"><strong className="block text-brand">현재는 가상 데이터용 프로토타입입니다</strong>조회 계정 선택은 공식 로그인이 아닙니다. QR을 실제로 읽지만 본인 확인·위치 인증은 하지 않습니다. 현재 조회 계정도 다른 탭과 공유되므로 독립된 두 학생의 동시 사용 검증에는 적합하지 않습니다.</div>
+          <a href={alternateUrl} target="_blank" rel="noopener" className={`${secondary} w-full`}>{view==='mobile'?<Monitor className="h-4 w-4" aria-hidden="true"/>:<Phone className="h-4 w-4" aria-hidden="true"/>}{view==='mobile'?'웹 화면':'모바일 화면'} 새 탭에서 열기<ExternalLink className="h-3 w-3" aria-hidden="true"/></a>
+          <section><h3 className="mb-2 text-xs font-bold">시연 시간 조정</h3><div className="grid grid-cols-3 gap-2"><button type="button" onClick={()=>changeTime(10)} className={secondary}>+10분</button><button type="button" onClick={()=>changeTime(30)} className={secondary}>+30분</button><button type="button" onClick={()=>changeTime(null)} className={secondary}>현재 시각</button></div><p className="mt-2 text-[11px] leading-5 text-muted">현재 시연 시각 {stamp(now)} · 한국 시각 기준<br/>시간을 변경하면 QR을 다시 인증합니다. 기록은 유지합니다.</p></section>
+          <button type="button" onClick={()=>{setUtility(null);setMode('web');setPage('admin');}} className={`${secondary} w-full`}>운영 관리(시연자 전용) · QR 연결과 가상 QR 세트</button>
+          <button type="button" onClick={()=>setUtility('reset')} className="w-full rounded-xl border border-red-200 px-4 py-3 text-sm font-semibold text-red-700 hover:bg-red-50">처음 상태로 복원</button>
+          <p className="text-[11px] leading-6 text-muted">같은 프로토콜·호스트·포트와 브라우저 프로필의 탭에서만 동기화됩니다. 파일 직접 열기는 저장소 공유가 보장되지 않습니다. 휴대폰과 PC 연결, 동시 배정 충돌 방지, 권한 분리에는 공통 서버가 필요합니다. 외부 라이브러리를 불러오므로 인터넷 없는 환경의 동작은 보장하지 않습니다.</p>
+        </div>:<div className="space-y-4 text-xs leading-6 text-muted">
+          <section><h3 className="font-bold text-ink">QR로 시작하고, QR로 마무리해요</h3><p>빈자리를 선택하고 이용자 QR을 인증하면 QR 인식 뒤 열리는 확인 화면에서 좌석 상태와 이용 조건을 보고 ‘이용 등록’ 버튼을 눌러야 등록됩니다. 기본 이용 시간은 2시간이며 연장·퇴실도 이용자 QR을 다시 인증합니다. QR 인식은 공식 본인 인증이나 현장 확인을 대신하지 않습니다.</p></section>
+          <section><h3 className="font-bold text-ink">연장은 QR 재인증 뒤 직접 눌러요</h3><p>해당 공간 QR을 다시 인증하면 확인 화면이 열리고, ‘연장’ 버튼을 눌러야 2시간이 늘어납니다. QR 인식만으로는 아무것도 바뀌지 않아요.</p></section>
+          <section><h3 className="font-bold text-ink">만료와 빈자리는 달라요</h3><p>종료 10분 전과 만료 후 10분 간격으로 화면 내 알림을 남깁니다. 개인석은 퇴실 확인 전 재배정하지 않습니다. 링크링크 라운지는 만료된 기록을 정원에 포함하되 남은 정원에는 새 이용자가 등록할 수 있습니다.</p></section>
+          <section><h3 className="font-bold text-ink">공동 테이블은 각자 인증해요</h3><p>최초 이용자가 본인 포함 최대 4명을 입력합니다. 첫 이용자가 지정한 팀원만 30분 안에 각자의 QR로 등록할 수 있습니다(팀원 명단은 시연용 가상 계정). 전원 인증 또는 마감 후 2시간이 시작됩니다. 이후 다른 팀의 중간 합석은 허용하지 않습니다. 연장은 팀 전체, 퇴실은 본인에게 적용합니다.</p></section>
+          <details className="rounded-xl border border-dashed border-[#d99a48] bg-[#fff9ee] p-3"><summary className="cursor-pointer text-xs font-bold text-[#94550b]">시연 정책 시험 · 학교 정책 미확정 (펼쳐서 보기)</summary><div className="mt-3 space-y-4"><section><h3 className="font-bold text-ink">연장 한도</h3><p>계정별 하루 최대 10회, 한 번 등록한 이용은 연속 6시간까지입니다(상한은 시연 가정, 대기자 기반 제한은 서버가 필요해 미구현). 만료 전에는 기존 종료 시각에, 만료 후에는 처리 시각에 2시간을 더하며 만료 후 계산 방식은 시연 가정입니다.</p></section><section><h3 className="font-bold text-ink">확인 요청은 익명으로 전달해요</h3><p>만료 기록이 있는 공간에서 QR 인증 후 하루 최대 2회 요청합니다. 10분 무응답 후 빈 좌석 사진을 제출할 수 있습니다. 제출 기한 5분과 판정 선택은 발표용이며 사진 원본은 저장·전송하지 않습니다. 물품 처리 책임·판정 기준·이의제기 기한은 정해지지 않았고, 실제 운영에는 독립 검토가 필요합니다.</p></section>
+          <section><h3 className="font-bold text-ink">경고는 학기별로 집계해요</h3><p>해당 학기 만료 후 연장 5회마다 확정 경고 1회로 전환합니다. 사진 확인 후에는 검토만 시작합니다. 확정 경고 5회부터 해당 학기 신규 등록을 제한합니다. 1학기는 3~8월, 2학기는 9~다음 해 2월로 구분하는 시연 기준입니다.</p></section>
+          </div></details><p className="rounded-xl bg-[#edf3e7] p-3 text-brand">잠시 자리를 비울 때는 별도 조작 없이 기존 이용 시간 내 자유롭게 이용하세요.</p>
+        </div>}
+      </Modal>}
+
+      <div aria-live="polite" aria-atomic="true" className="pointer-events-none fixed bottom-24 left-1/2 z-[70] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 sm:bottom-6">
+        {toast&&<div className="flex items-start gap-3 rounded-xl bg-ink px-5 py-4 text-xs leading-6 text-white shadow-lg"><Info className="mt-1 h-4 w-4 shrink-0 text-accent" aria-hidden="true"/>{toast}</div>}
+      </div>
+    </div></AppContext.Provider>;
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

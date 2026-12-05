@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub 연결 가이드</title>
+<style>
+:root{color-scheme:light;--ink:#182230;--muted:#657386;--line:#e5eaf0;--bg:#f5f7fb;--blue:#2864dc;--soft:#edf3ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:900px;margin:48px auto;padding:0 20px 60px}.hero{background:#14243b;color:white;padding:36px;border-radius:22px}.eyebrow{color:#a9c5ff;font-size:13px;font-weight:700;letter-spacing:.08em}.hero h1{font-size:clamp(28px,5vw,42px);line-height:1.2;margin:12px 0}.hero p{color:#d4deed;max-width:650px}
+.card{background:white;border:1px solid var(--line);border-radius:18px;padding:24px;margin-top:18px}.card h2{font-size:21px;margin:0 0 14px}.path{display:block;background:#f1f4f8;padding:14px;border-radius:10px;overflow-wrap:anywhere;font:14px/1.6 ui-monospace,monospace}
+.steps{counter-reset:step;list-style:none;padding:0;margin:0}.steps li{counter-increment:step;position:relative;padding:2px 0 18px 48px}.steps li:before{content:counter(step);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--blue);font-weight:800}
+.note{background:#fff8e8;border:1px solid #f3dfad;padding:15px;border-radius:12px;color:#624b16}.tag{display:inline-block;background:#e8f7ee;color:#17683a;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:700}
+a{color:var(--blue)}code{background:#f1f4f8;padding:2px 5px;border-radius:5px}
+footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px}
+@media(max-width:600px){main{margin:20px auto}.hero,.card{padding:22px}}
+</style>
+</head>
+<body>
+<main>
+<section class="hero">
+<div class="eyebrow">WINDOWS · GITHUB DESKTOP</div>
+<h1>프로젝트를 GitHub와 연결하기</h1>
+<p>현재 프로젝트 폴더를 로컬 Git 저장소로 만들고, GitHub에 비공개 원격 저장소로 게시하는 안내서입니다.</p>
+</section>
+
+<section class="card">
+<h2>연결할 프로젝트 폴더</h2>
+<span class="tag">현재 지정한 경로</span>
+<p class="path">C:\Users\user\OneDrive - 한동대학교\웹사이트\files</p>
+<p>이 폴더 안에 실제 웹사이트 소스 파일이 있는지 먼저 확인하세요.</p>
+</section>
+
+<section class="card">
+<h2>1. GitHub Desktop 설치 및 로그인</h2>
+<ol class="steps">
+<li><a href="https://desktop.github.com/" target="_blank" rel="noopener">GitHub Desktop 공식 사이트</a>에서 Windows 버전을 설치합니다.</li>
+<li>프로그램을 실행하고 <code>Sign in to GitHub.com</code>을 선택합니다.</li>
+<li>브라우저에서 GitHub 계정 로그인을 마친 뒤 Desktop으로 돌아옵니다.</li>
+</ol>
+</section>
+
+<section class="card">
+<h2>2. 로컬 프로젝트 추가</h2>
+<ol class="steps">
+<li>상단 메뉴에서 <code>File → Add Local Repository...</code>를 선택합니다.</li>
+<li><code>Choose...</code>를 눌러 위에 표시된 <code>files</code> 폴더를 선택합니다.</li>
+<li><code>Add Repository</code>를 누릅니다.</li>
+<li>Git 저장소가 아니라는 안내가 나오면 <code>Create a Repository</code>를 선택합니다.</li>
+<li>저장소 이름을 <code>files</code>로 지정하고, 로컬 경로가 기존 프로젝트 폴더를 가리키는지 확인한 뒤 생성합니다.</li>
+</ol>
+</section>
+
+<section class="card">
+<h2>3. GitHub에 게시</h2>
+<ol class="steps">
+<li><code>Publish repository</code>를 클릭합니다.</li>
+<li>저장소 이름은 <code>files</code>, 설명은 원하는 내용으로 입력합니다.</li>
+<li><strong>Keep this code private</strong>를 체크해 비공개 저장소로 시작하는 것을 권장합니다.</li>
+<li><code>Publish Repository</code>를 눌러 게시합니다.</li>
+</ol>
+</section>
+
+<section class="card">
+<h2>4. 수정할 때마다 동기화</h2>
+<ol class="steps">
+<li>코드 편집기에서 프로젝트 파일을 수정하고 저장합니다.</li>
+<li>GitHub Desktop의 <code>Changes</code> 탭에서 변경 파일을 확인합니다.</li>
+<li>Summary에 변경 내용을 적고 <code>Commit to main</code>을 누릅니다.</li>
+<li><code>Push origin</code>을 눌러 GitHub에 올립니다.</li>
+</ol>
+<p><strong>Commit</strong>은 내 컴퓨터에 변경 이력을 저장하는 단계이고, <strong>Push</strong>는 그 이력을 GitHub에 업로드하는 단계입니다.</p>
+</section>
+
+<section class="card">
+<h2>5. 업로드 전 보안 점검</h2>
+<ul>
+<li><code>.env</code>, API 키, 비밀번호, 개인 인증서는 올리지 마세요.</li>
+<li><code>node_modules</code>와 빌드 산출물은 보통 <code>.gitignore</code>로 제외합니다.</li>
+<li>프로젝트 종류를 확인한 뒤 적절한 <code>.gitignore</code>를 설정하세요.</li>
+</ul>
+<div class="note"><strong>OneDrive 참고:</strong> 현재 폴더는 OneDrive 동기화 영역 안에 있습니다. Git과 OneDrive가 동시에 파일을 동기화하면 충돌이 생길 수 있으므로, 가능하면 프로젝트를 <code>C:\Projects\files</code> 같은 OneDrive 바깥으로 옮긴 뒤 그 폴더를 Git 저장소로 관리하는 편이 안전합니다.</div>
+</section>
+
+<section class="card">
+<h2>공식 안내</h2>
+<ul>
+<li><a href="https://docs.github.com/en/desktop/adding-and-cloning-repositories/adding-an-existing-project-to-github-using-github-desktop" target="_blank" rel="noopener">GitHub Desktop으로 기존 프로젝트를 GitHub에 추가하기</a></li>
+<li><a href="https://docs.github.com/en/desktop/adding-and-cloning-repositories/adding-a-repository-from-your-local-computer-to-github-desktop" target="_blank" rel="noopener">로컬 컴퓨터의 저장소를 GitHub Desktop에 추가하기</a></li>
+</ul>
+</section>
+<footer>이 안내서는 GitHub 버전 관리(A 방식)만 다룹니다. 자동 배포 설정은 포함하지 않습니다.</footer>
+</main>
+</body>
+</html>
