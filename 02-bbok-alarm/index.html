@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>뾱알림 — 잊지 않도록, 가볍게 톡</title>
+<style>
+:root{
+ --ink:#202532;--muted:#81899a;--line:#eceef3;--bg:#f5f6fa;--white:#fff;
+ --purple:#7968e8;--purple2:#eeeaff;--mint:#dff6ec;--coral:#ffb9a9;
+ --shadow:0 16px 45px rgba(39,42,66,.10);--radius:22px
+}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Pretendard","Noto Sans KR",system-ui,sans-serif}
+button{font:inherit;cursor:pointer;border:0}button:focus-visible{outline:3px solid #a99cff;outline-offset:3px}
+.app{max-width:1180px;margin:0 auto;padding:26px 24px 48px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:15px;background:var(--purple);display:grid;place-items:center;color:white;font-size:23px;font-weight:900;box-shadow:0 7px 18px #7968e844}
+.brand h1{font-size:21px;margin:0;letter-spacing:-.7px}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}
+.top-right{display:flex;align-items:center;gap:10px}.icon-btn{width:42px;height:42px;border-radius:14px;background:white;color:#626b7c;border:1px solid var(--line)}
+.avatar{width:38px;height:38px;border-radius:50%;background:#ffe7d9;display:grid;place-items:center;font-size:20px}
+.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(310px,.8fr);gap:22px;align-items:start}
+.panel{background:white;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 4px 20px rgba(36,43,65,.035)}
+.main-panel{padding:26px}.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.section-head h2{font-size:20px;margin:0;letter-spacing:-.6px}.sub{font-size:13px;color:var(--muted);margin:5px 0 0}
+.date{font-size:12px;color:#7f8797;background:#f5f6f9;padding:8px 11px;border-radius:10px}
+.hero{background:linear-gradient(120deg,#f0edff,#f8f5ff 62%,#fff3ef);border-radius:20px;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;min-height:174px;position:relative;overflow:hidden}
+.hero-copy{position:relative;z-index:1}.hero-copy .small{font-size:12px;color:#7669c9;font-weight:700}.hero-copy h3{font-size:23px;line-height:1.35;margin:8px 0 7px;letter-spacing:-.8px}.hero-copy p{font-size:13px;color:#77758d;margin:0}
+.character{width:116px;height:116px;position:relative;display:grid;place-items:center;flex:none;margin-right:12px}
+.blob{width:104px;height:100px;border-radius:44% 48% 42% 46%;background:#fff;position:absolute;box-shadow:inset -7px -8px 0 #e6e1ff,0 9px 20px #8d7ce52a;transform:rotate(-6deg)}
+.ear{position:absolute;top:1px;width:30px;height:40px;background:#fff;border-radius:70% 70% 35% 35%;z-index:0}.ear.left{left:12px;transform:rotate(-25deg)}.ear.right{right:12px;transform:rotate(25deg)}
+.face{position:relative;z-index:2;font-size:31px;letter-spacing:7px;margin-top:-4px;color:#43465c}.cheek{position:absolute;width:13px;height:8px;background:#ffc8ca;border-radius:50%;top:65px;z-index:2}.cheek.l{left:17px}.cheek.r{right:17px}
+.spark{position:absolute;color:#a092ff;font-size:20px}.spark.one{right:-2px;top:3px}.spark.two{left:-7px;bottom:14px;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:17px 0 24px}
+.stat{padding:15px 16px;background:#fafbfe;border:1px solid #f0f1f5;border-radius:16px}.stat span{font-size:12px;color:var(--muted)}.stat strong{display:block;font-size:23px;margin-top:4px;letter-spacing:-.5px}.stat strong em{font-size:12px;font-style:normal;font-weight:500;color:var(--muted);margin-left:3px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:13px;overflow:auto}
+.tab{background:transparent;color:#8b91a0;padding:11px 13px 12px;font-size:13px;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.active{color:var(--purple);font-weight:750;border-bottom-color:var(--purple)}
+.filter-row{display:flex;align-items:center;justify-content:space-between;margin:13px 0}.filter-row small{color:var(--muted)}
+.notice-list{display:flex;flex-direction:column;gap:9px}
+.notice{display:flex;align-items:center;gap:13px;padding:14px 13px;border:1px solid #eef0f4;border-radius:15px;transition:.18s}
+.notice:hover{border-color:#dcd6ff;background:#fdfcff}
+.app-icon{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:20px;flex:none}
+.app-icon.calendar{background:#fff0e9}.app-icon.message{background:#e9f8ef}.app-icon.school{background:#edf1ff}.app-icon.mail{background:#fff4d9}
+.notice-info{min-width:0;flex:1}.notice-info strong{font-size:14px;display:block}.notice-info p{margin:4px 0 0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notice-meta{text-align:right;flex:none}.notice-meta time{font-size:11px;color:#9ba1ad;display:block}.pill{display:inline-block;font-size:10px;padding:4px 7px;border-radius:99px;margin-top:5px;background:#f1efff;color:#7768d9}
+.row-actions{display:flex;gap:5px;margin-left:2px}.mini{background:#f4f5f8;color:#747c8d;border-radius:9px;padding:7px 9px;font-size:11px}.mini.primary{background:var(--purple2);color:#6c5bd5}
+.right-col{display:flex;flex-direction:column;gap:18px}
+.character-panel{padding:22px;text-align:center}.character-panel h2{font-size:17px;margin:0}.character-panel>p{font-size:12px;color:var(--muted);margin:5px 0 14px}
+.stage{height:185px;border-radius:18px;background:linear-gradient(150deg,#f3f0ff,#f9f7ff 65%,#fff5f1);display:grid;place-items:center;position:relative;overflow:hidden}
+.stage .character{transform:scale(1.25);margin:0}.stage-label{position:absolute;bottom:13px;font-size:11px;color:#837aa9}
+.bubble{background:#fff;border:1px solid #eeeafc;box-shadow:0 5px 16px #5446a010;border-radius:13px;padding:11px 13px;font-size:12px;text-align:left;margin-top:14px;position:relative}
+.bubble:before{content:"";position:absolute;top:-6px;left:50%;width:10px;height:10px;background:#fff;border-left:1px solid #eeeafc;border-top:1px solid #eeeafc;transform:rotate(45deg)}
+.bubble strong{color:#6759ca}.bubble span{color:#777d8b}
+.primary-btn{background:var(--purple);color:white;padding:12px 16px;border-radius:12px;font-size:13px;font-weight:700;width:100%;margin-top:12px;box-shadow:0 6px 14px #7968e833}
+.secondary-btn{background:#f4f3ff;color:#6c5bd5;padding:10px 14px;border-radius:11px;font-size:12px;font-weight:650}
+.sim-panel{padding:20px}.sim-panel h3{font-size:16px;margin:0 0 5px}.sim-panel>p{font-size:12px;color:var(--muted);margin:0 0 13px}
+.sim-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sim{background:#f7f7fb;border:1px solid #eceef3;border-radius:12px;padding:12px 10px;text-align:left;color:#41485a;font-size:12px}.sim b{display:block;font-size:19px;margin-bottom:5px}.sim:hover{background:#f0edff;border-color:#dcd5ff}
+.settings{padding:20px}.settings h3{font-size:16px;margin:0 0 13px}.setting{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid #f0f1f5;font-size:12px}.setting span{color:#656d7d}
+.switch{width:37px;height:21px;border-radius:99px;background:#d9dce4;padding:3px;transition:.2s}.switch:after{content:"";display:block;width:15px;height:15px;border-radius:50%;background:white;transition:.2s}.switch.on{background:#8b7bed}.switch.on:after{transform:translateX(16px)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);background:#25283a;color:white;padding:12px 17px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;box-shadow:var(--shadow);z-index:20}.toast.show{opacity:1;transform:translate(-50%,0)}
+.empty{text-align:center;color:var(--muted);padding:35px 10px;font-size:13px}
+.modal-back{position:fixed;inset:0;background:#17182a66;display:none;place-items:center;padding:18px;z-index:10}.modal-back.show{display:grid}.modal{width:min(430px,100%);background:white;border-radius:22px;padding:24px;box-shadow:var(--shadow)}.modal h3{margin:0 0 8px}.modal p{font-size:13px;color:var(--muted);line-height:1.6}.modal-buttons{display:flex;gap:8px;margin-top:18px}.modal-buttons button{flex:1;padding:12px;border-radius:11px;font-size:13px}.modal-buttons .go{background:var(--purple);color:white}.modal-buttons .later{background:#f2f3f7;color:#626a7a}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.right-col{display:grid;grid-template-columns:1fr 1fr}.settings{grid-column:1/-1}}
+@media(max-width:560px){.app{padding:17px 13px 35px}.main-panel{padding:17px}.right-col{display:flex}.hero{padding:19px}.hero-copy h3{font-size:20px}.character{transform:scale(.85);margin-right:-4px}.stats{gap:7px}.stat{padding:12px 10px}.stat strong{font-size:20px}.row-actions{display:none}.top-right .user-label{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+ <div class="brand"><div class="logo">뾱</div><div><h1>뾱알림</h1><p>잊지 않도록, 가볍게 톡</p></div></div>
+ <div class="top-right"><button class="icon-btn" id="inboxShortcut" aria-label="알림함">▤</button><span class="user-label" style="font-size:12px;color:#737b8b">나의 알림 공간</span><div class="avatar">🐰</div></div>
+</header>
+<div class="layout">
+ <main class="panel main-panel">
+  <div class="section-head"><div><h2>알림 보관함</h2><p class="sub">놓친 알림도 여기에서 다시 확인할 수 있어요.</p></div><span class="date" id="today"></span></div>
+  <section class="hero">
+   <div class="hero-copy"><div class="small">오늘의 뾱알림</div><h3 id="heroTitle">확인할 알림이<br>기다리고 있어요!</h3><p id="heroDesc">중요한 순간에만 살짝 알려줄게요.</p></div>
+   <div class="character" aria-label="뾱 캐릭터"><div class="ear left"></div><div class="ear right"></div><div class="blob"></div><div class="face">•ᴗ•</div><div class="cheek l"></div><div class="cheek r"></div><span class="spark one">✦</span><span class="spark two">✧</span></div>
+  </section>
+  <div class="stats">
+   <div class="stat"><span>미확인</span><strong id="count-unread">3<em>개</em></strong></div>
+   <div class="stat"><span>처리 대기</span><strong id="count-pending">1<em>개</em></strong></div>
+   <div class="stat"><span>오늘 확인</span><strong id="count-done">2<em>개</em></strong></div>
+  </div>
+  <div class="tabs" role="tablist">
+   <button class="tab active" data-tab="unread">미확인</button>
+   <button class="tab" data-tab="pending">처리 대기</button>
+   <button class="tab" data-tab="done">완료</button>
+   <button class="tab" data-tab="expired">만료·취소</button>
+   <button class="tab" data-tab="all">전체</button>
+  </div>
+  <div class="filter-row"><small id="list-caption">아직 확인하지 않은 알림</small><button class="secondary-btn" id="clearDone">완료 항목 정리</button></div>
+  <div class="notice-list" id="noticeList"></div>
+ </main>
+ <aside class="right-col">
+  <section class="panel character-panel">
+   <h2>지금의 뾱</h2><p>알림을 대신 살펴보고 있어요.</p>
+   <div class="stage"><div class="character"><div class="ear left"></div><div class="ear right"></div><div class="blob"></div><div class="face">•ᴗ•</div><div class="cheek l"></div><div class="cheek r"></div><span class="spark one">✦</span><span class="spark two">✧</span></div><span class="stage-label">평온하게 대기 중</span></div>
+   <div class="bubble" id="characterBubble"><strong>뾱:</strong> <span>새 알림이 오면 내가 먼저 살펴볼게!</span></div>
+   <button class="primary-btn" id="openInbox">알림 확인하기</button>
+  </section>
+  <section class="panel sim-panel">
+   <h3>동작 미리보기</h3><p>실제 알림 대신 예시 상황을 눌러 동작을 확인해 보세요.</p>
+   <div class="sim-actions">
+    <button class="sim" data-sim="normal"><b>💬</b>일반 알림 도착</button>
+    <button class="sim" data-sim="video"><b>▶️</b>영상 시청 중</button>
+    <button class="sim" data-sim="game"><b>🎮</b>게임 실행 중</button>
+    <button class="sim" data-sim="urgent"><b>🔔</b>중요 알림 도착</button>
+   </div>
+  </section>
+  <section class="panel settings">
+   <h3>알림 전달 상태</h3>
+   <div class="setting"><span>캐릭터 알림 표시</span><button class="switch on" data-switch="character" aria-label="캐릭터 알림 표시"></button></div>
+   <div class="setting"><span>방해 상황에서 알림 보류</span><button class="switch on" data-switch="hold" aria-label="방해 상황에서 알림 보류"></button></div>
+   <div class="setting"><span>알림 내용 미리보기 숨김</span><button class="switch on" data-switch="privacy" aria-label="알림 내용 미리보기 숨김"></button></div>
+  </section>
+ </aside>
+</div>
+<footer style="text-align:center;color:#9aa1af;font-size:11px;margin-top:24px">뾱알림 웹 프로토타입 · 브라우저에서 동작하는 화면 시뮬레이션</footer>
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal-back" id="modal">
+ <div class="modal"><h3 id="modalTitle">알림 확인</h3><p id="modalText"></p><div class="modal-buttons"><button class="later" id="modalLater">나중에 보기</button><button class="go" id="modalDone">확인 완료</button></div></div>
+</div>
+<script>
+const notices=[
+ {id:1,app:"캘린더",icon:"🗓️",kind:"calendar",title:"동아리 모임 일정",desc:"오늘 오후 6시 · 학생회관",time:"오전 10:24",status:"unread",tag:"일정"},
+ {id:2,app:"메시지",icon:"💬",kind:"message",title:"새 메시지 2개",desc:"확인하지 않은 대화가 있어요.",time:"오전 10:02",status:"unread",tag:"메시지"},
+ {id:3,app:"학교",icon:"🎓",kind:"school",title:"과제 제출 안내",desc:"제출 마감일이 다가오고 있어요.",time:"오전 9:18",status:"unread",tag:"중요"},
+ {id:4,app:"메일",icon:"✉️",kind:"mail",title:"새 메일 도착",desc:"새 메일 1개가 도착했어요.",time:"오전 8:45",status:"pending",tag:"메일"},
+ {id:5,app:"캘린더",icon:"🗓️",kind:"calendar",title:"오전 일정 확인",desc:"오늘 오전 일정 확인을 완료했어요.",time:"오전 8:10",status:"done",tag:"완료"},
+ {id:6,app:"메시지",icon:"💬",kind:"message",title:"모임 장소 변경 안내",desc:"변경된 장소를 확인했어요.",time:"어제",status:"done",tag:"메시지"}
+];
+let activeTab="unread", selectedId=null;
+const labels={unread:"미확인",pending:"처리 대기",done:"완료",expired:"만료·취소",all:"전체"};
+const list=document.getElementById("noticeList");
+const toast=(msg)=>{let t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove("show"),2300)};
+function render(){
+ const shown=notices.filter(n=>activeTab==="all"||n.status===activeTab);
+ document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===activeTab));
+ document.getElementById("list-caption").textContent=activeTab==="all"?"보관함에 있는 모든 알림":labels[activeTab]+" 알림";
+ document.getElementById("count-unread").innerHTML=notices.filter(n=>n.status==="unread").length+'<em>개</em>';
+ document.getElementById("count-pending").innerHTML=notices.filter(n=>n.status==="pending").length+'<em>개</em>';
+ document.getElementById("count-done").innerHTML=notices.filter(n=>n.status==="done").length+'<em>개</em>';
+ document.getElementById("heroTitle").innerHTML=notices.some(n=>n.status==="unread")?"확인할 알림이<br>기다리고 있어요!":"오늘 알림 확인 완료!";
+ document.getElementById("heroDesc").textContent=notices.some(n=>n.status==="unread")?"중요한 순간에만 살짝 알려줄게요.":"놓친 알림이 없는지 보관함에서 확인할 수 있어요.";
+ if(!shown.length){list.innerHTML='<div class="empty">이곳에는 알림이 없어요.</div>';return}
+ list.innerHTML=shown.map(n=>`<article class="notice">
+ <div class="app-icon ${n.kind}">${n.icon}</div><div class="notice-info"><strong>${n.title}</strong><p>${n.app} · ${n.desc}</p></div>
+ <div class="notice-meta"><time>${n.time}</time><span class="pill">${n.tag}</span></div>
+ <div class="row-actions">${n.status==="unread"?`<button class="mini primary" data-action="open" data-id="${n.id}">확인</button>`:n.status==="pending"?`<button class="mini primary" data-action="done" data-id="${n.id}">완료</button>`:""}</div>
+ </article>`).join("");
+}
+function openNotice(id){selectedId=id;const n=notices.find(x=>x.id===id);if(!n)return;document.getElementById("modalTitle").textContent=n.title;document.getElementById("modalText").textContent=`${n.app}에서 온 알림이에요. ${n.desc} 원본 알림의 자세한 내용은 실제 앱에서 확인할 수 있어요.`;document.getElementById("modal").classList.add("show")}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{activeTab=b.dataset.tab;render()}));
+list.addEventListener("click",e=>{const b=e.target.closest("button[data-action]");if(!b)return;const n=notices.find(x=>x.id===Number(b.dataset.id));if(!n)return;if(b.dataset.action==="open")openNotice(n.id);if(b.dataset.action==="done"){n.status="done";render();toast("완료 항목으로 이동했어요.")}});
+document.getElementById("modalLater").onclick=()=>{const n=notices.find(x=>x.id===selectedId);if(n)n.status="pending";document.getElementById("modal").classList.remove("show");render();toast("처리 대기 목록에 보관했어요.")};
+document.getElementById("modalDone").onclick=()=>{const n=notices.find(x=>x.id===selectedId);if(n)n.status="done";document.getElementById("modal").classList.remove("show");render();toast("확인 완료! 알림을 보관했어요.")};
+document.getElementById("openInbox").onclick=()=>{activeTab="unread";render();document.querySelector(".main-panel").scrollIntoView({behavior:"smooth",block:"start"})};
+document.getElementById("inboxShortcut").onclick=()=>document.getElementById("openInbox").click();
+document.getElementById("clearDone").onclick=()=>{notices.filter(n=>n.status==="done").forEach(n=>n.status="expired");render();toast("완료 알림을 만료·취소 항목으로 옮겼어요.")};
+document.querySelectorAll(".sim").forEach(b=>b.onclick=()=>{
+ const messages={normal:["일반 알림이 도착했어","지금은 방해 상황이 아니라서 살짝 알려줄게!"],video:["영상 시청 중이라 잠깐 보류할게","영상이 끝나면 확인할 수 있도록 알림을 보관했어."],game:["게임 중에는 등장하지 않을게","플레이를 방해하지 않도록 알림함에 쌓아둘게."],urgent:["중요 알림을 확인해 줘","중요한 알림은 상황에 따라 먼저 전달할 수 있어."]};
+ const [title,desc]=messages[b.dataset.sim];document.getElementById("characterBubble").innerHTML=`<strong>뾱:</strong> <span>${desc}</span>`;toast(title);
+ if(b.dataset.sim==="normal"||b.dataset.sim==="urgent"){const n=notices.find(x=>x.status==="unread");if(n)openNotice(n.id)}
+});
+document.querySelectorAll(".switch").forEach(s=>s.onclick=()=>{s.classList.toggle("on");const key=s.dataset.switch;const on=s.classList.contains("on");const names={character:"캐릭터 알림 표시",hold:"방해 상황 보류",privacy:"알림 미리보기 숨김"};toast(`${names[key]} ${on?"켜짐":"꺼짐"}`)});
+const now=new Date();document.getElementById("today").textContent=`${now.getMonth()+1}월 ${now.getDate()}일`;
+render();
+</script>
+</body>
+</html>

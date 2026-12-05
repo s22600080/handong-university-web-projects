@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#087f65">
+  <title>한동자리 · 교내 학습공간</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.7/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.577.0"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: '#087f65', ink: '#202b29', muted: '#596b62',
+            paper: '#f5f7f6', line: '#e5eae7'
+          },
+          fontFamily: {
+            sans: ['Pretendard Variable', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          boxShadow: { soft: '0 3px 16px rgba(24,49,39,.035)' }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { margin: 0; -webkit-font-smoothing: antialiased; }
+    button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+    button, a { transition: background-color .15s, color .15s, border-color .15s, transform .15s; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid #087f65; outline-offset: 3px;
+    }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    input, select, textarea { max-width: 100%; }
+    .seat { position: relative; transition: transform .15s, background-color .15s; }
+    .seat:hover { transform: translateY(-2px); }
+    .seat::after {
+      content: ''; position: absolute; bottom: 5px; left: 26%; right: 26%;
+      height: 3px; border-radius: 5px; background: currentColor; opacity: .3;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+      .seat:hover { transform: none; }
+    }
+  </style>
+<style data-weeai-img>
+img[data-img-query]:not([src]){visibility:hidden}
+img[data-img-pending]{background:linear-gradient(90deg,rgba(128,128,128,.14) 25%,rgba(128,128,128,.26) 37%,rgba(128,128,128,.14) 63%);background-size:400% 100%;animation:weeai-img-shimmer 1.4s ease infinite}
+img[data-img-fadein]{animation:weeai-img-fade .35s ease-out}
+@keyframes weeai-img-shimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}
+@keyframes weeai-img-fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){img[data-img-pending],img[data-img-fadein]{animation:none}}
+</style>
+<script data-edit-script="true" data-weeai-img>
+(function(){
+  if (window.__weeaiImg) return; window.__weeaiImg = 1;
+  var MAP = {};
+  var BRIDGE = false;
+  var asked = {};
+  function seed(q){ return String(q || 'fallback').toLowerCase().replace(/[^a-z0-9가-힣]+/g, '-').slice(0, 32) || 'fallback'; }
+  function fallback(q, w, h){ return 'https://picsum.photos/seed/' + encodeURIComponent(seed(q)) + '/' + w + '/' + h; }
+  function box(img){
+    // 배치 크기(offset)를 먼저 — 모션 무대는 화면에 맞추려고 통째로 줄여 그려서 화면상 크기(rect)는 실제의 절반쯤이다
+    var r = img.getBoundingClientRect();
+    var w = img.offsetWidth || Math.round(r.width) || 600, h = img.offsetHeight || Math.round(r.height) || Math.round(w * 2 / 3);
+    return { w: Math.min(Math.max(w * 2, 400), 2000), h: Math.min(Math.max(h * 2, 300), 2000) };
+  }
+  var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  // 검색 응답을 기다리는 동안: 투명 임시 이미지 + 반짝임(깨진 아이콘·대체 문구가 보이지 않게)
+  function hold(img){
+    if (img.getAttribute('data-img-pending')) return;
+    img.setAttribute('data-img-pending', '1');
+    if (!img.getAttribute('src')) img.setAttribute('src', BLANK);
+  }
+  // 진짜 사진이 다 받아지면 반짝임을 끄고 살짝 나타나게 한다
+  function settle(img){
+    img.removeAttribute('data-img-pending');
+    img.setAttribute('data-img-fadein', '1');
+  }
+  function apply(img, hit){
+    if (!hit || !hit.url) return;
+    hold(img);
+    img.addEventListener('load', function onLoad(){ if (img.getAttribute('src') === BLANK) return; img.removeEventListener('load', onLoad); settle(img); });
+    img.setAttribute('src', hit.url);
+    img.setAttribute('data-img-resolved', '1');
+    if (hit.author && !img.getAttribute('title')) img.setAttribute('title', 'Photo: ' + hit.author + (hit.provider ? ' / ' + hit.provider : ''));
+    if (hit.link) img.setAttribute('data-img-credit', hit.link);
+  }
+  function scan(){
+    var imgs = document.querySelectorAll('img[data-img-query]:not([data-img-resolved])');
+    var ask = [];
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      var q = (img.getAttribute('data-img-query') || '').trim();
+      if (!q) continue;
+      if (MAP[q]) { apply(img, MAP[q]); continue; }
+      hold(img);
+      var b = box(img);
+      if (!BRIDGE) { apply(img, { url: fallback(q, b.w, b.h) }); continue; }
+      if (!asked[q]) { asked[q] = 1; ask.push({ q: q, w: b.w, h: b.h }); }
+    }
+    if (ask.length) parent.postMessage({ type: 'weeai-img-query', items: ask }, '*');
+  }
+  var timer = null;
+  function later(){ if (timer) return; timer = setTimeout(function(){ timer = null; scan(); }, 60); }
+  window.addEventListener('message', function(e){
+    var d = e.data;
+    if (!d || d.type !== 'weeai-img-result' || !d.map) return;
+    for (var k in d.map) MAP[k] = d.map[k];
+    scan();
+  });
+  document.addEventListener('error', function(e){
+    var el = e.target;
+    if (!el || el.tagName !== 'IMG' || el.getAttribute('data-img-fallback')) return;
+    el.setAttribute('data-img-fallback', '1');
+    el.removeAttribute('data-img-pending');
+    var b = box(el);
+    el.setAttribute('src', fallback(el.getAttribute('data-img-query') || el.getAttribute('alt') || el.getAttribute('src'), b.w, b.h));
+  }, true);
+  function start(){
+    scan();
+    new MutationObserver(later).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-img-query'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+</head>
+<body class="bg-paper font-sans text-sm text-ink">
+  <div id="root"></div>
+  <script type="text/babel">
+    // Lucide 아이콘 컴포넌트 헬퍼
+    const createLucideIcon = (iconName) => {
+      return ({ className = '', size = 24, strokeWidth = 2, ...props }) => {
+        const ref = React.useRef(null);
+        React.useEffect(() => {
+          if (ref.current && typeof lucide !== 'undefined' && lucide[iconName]) {
+            ref.current.innerHTML = '';
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            const iconNode = lucide.createElement(lucide[iconName]);
+            svg.innerHTML = iconNode.innerHTML;
+            Array.from(iconNode.attributes).forEach(attr => {
+              svg.setAttribute(attr.name, attr.value);
+            });
+            if (className) svg.setAttribute('class', className);
+            svg.setAttribute('width', size);
+            svg.setAttribute('height', size);
+            svg.setAttribute('stroke-width', strokeWidth);
+            ref.current.appendChild(svg);
+          }
+        }, [className, size, strokeWidth]);
+        return React.createElement('span', {
+          ref,
+          style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
+          ...props
+        });
+      };
+    };
+    const Grid = createLucideIcon('Grid');
+    const Home = createLucideIcon('Home');
+    const Clock = createLucideIcon('Clock');
+    const Bell = createLucideIcon('Bell');
+    const ChevronRight = createLucideIcon('ChevronRight');
+    const Menu = createLucideIcon('Menu');
+    const X = createLucideIcon('X');
+    const MapPin = createLucideIcon('MapPin');
+    const ArrowRight = createLucideIcon('ArrowRight');
+    const Check = createLucideIcon('Check');
+    const Plus = createLucideIcon('Plus');
+    const RefreshCw = createLucideIcon('RefreshCw');
+    const Info = createLucideIcon('Info');
+    const CheckCircle = createLucideIcon('CheckCircle');
+    const AlertCircle = createLucideIcon('AlertCircle');
+    const Settings = createLucideIcon('Settings');
+    const Search = createLucideIcon('Search');
+    const Layers = createLucideIcon('Layers');
+    const Calendar = createLucideIcon('Calendar');
+    const File = createLucideIcon('File');
+    const Upload = createLucideIcon('Upload');
+    const Lock = createLucideIcon('Lock');
+    const Code2 = createLucideIcon('Code2');
+    const Eye = createLucideIcon('Eye');
+    const Video = createLucideIcon('Video');
+    const Loader2 = createLucideIcon('Loader2');
+    const Download = createLucideIcon('Download');
+
+    
+
+    const { useState, useEffect, useRef } = React;
+    const MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
+    const POLICY = {
+      duration: 2 * HOUR, extLimit: 10, lateLimit: 5, warnLimit: 5,
+      reportLimit: 2, notice: 10 * MINUTE, response: 10 * MINUTE,
+      photoWindow: 5 * MINUTE, team: 30 * MINUTE, appeal: 7 * DAY
+    };
+    const STORAGE = 'handong-seats-qr-only-v4';
+    const students = [
+      { id: 'u1', name: '김민준', number: '22400318', initials: '민준' },
+      { id: 'u2', name: '이서연', number: '22400527', initials: '서연' },
+      { id: 'u3', name: '박지우', number: '22300246', initials: '지우' },
+      { id: 'u4', name: '최현우', number: '22300612', initials: '현우' }
+    ];
+    const spaces = [
+      { id: 'library', name: '도서관 제1열람실', location: '도서관 2층', type: '개인 학습', unit: '좌석', prefix: 'A', count: 48, capacity: 1, icon: Grid },
+      { id: 'study', name: '도서관 제2열람실', location: '도서관 3층', type: '개인 학습', unit: '좌석', prefix: 'B', count: 24, capacity: 1, icon: Grid },
+      { id: 'cafe', name: '학카 공동학습실', location: '학생회관', type: '공동 학습', unit: '테이블', prefix: 'T', count: 12, capacity: 4, icon: Layers },
+      { id: 'lounge', name: '오픈라운지', location: '오석관', type: '자유 배치', unit: '구역', prefix: 'Z', count: 6, capacity: 8, icon: Home }
+    ];
+    const statusMeta = {
+      available: { label: '이용 가능', dot: 'bg-emerald-600', style: 'bg-[#edf8f1] border-[#b9ddc8] text-[#246345]' },
+      occupied: { label: '이용 중', dot: 'bg-rose-500', style: 'bg-[#fdf0f0] border-[#f1cccc] text-[#a03d3d]' },
+      expired: { label: '확인 필요', dot: 'bg-orange-500', style: 'bg-[#fff6e8] border-[#edc78c] text-[#88530e]' },
+      disabled: { label: '이용 불가', dot: 'bg-slate-500', style: 'bg-[#edf0ef] border-[#dce1de] text-[#59665f]' }
+    };
+    const number = value => new Intl.NumberFormat('ko-KR').format(value);
+    const time = value => new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
+    const date = value => new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' }).format(new Date(value));
+    const fullDate = value => new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
+    const dayKey = value => new Date(value).toLocaleDateString('ko-KR');
+    const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const clone = value => JSON.parse(JSON.stringify(value));
+    const maskNumber = value => value.slice(0, 2) + '****' + value.slice(-2);
+
+    function createData() {
+      const now = Date.now(), units = [];
+      spaces.forEach(space => {
+        for (let i = 1; i <= space.count; i++) {
+          let sessions = [];
+          const disabled = space.id === 'library' && [46, 47, 48].includes(i);
+          if (space.id === 'library' && !disabled && ![1,2,4,5,9,10,13,16,17,18,21,24,25,28,29,33,34,37,41].includes(i)) {
+            sessions = [{ uid: i === 12 ? 'u1' : `guest-${space.id}-${i}`, start: now - 37 * MINUTE, end: now + ([7,23,40].includes(i) ? -15 : 83) * MINUTE }];
+          } else if (space.id === 'study' && i % 3 === 0) {
+            sessions = [{ uid: `guest-${space.id}-${i}`, start: now - 30 * MINUTE, end: now + 90 * MINUTE }];
+          } else if (space.id === 'cafe' && [2,3,5,7,9,11].includes(i)) {
+            sessions = Array.from({ length: i === 3 ? 2 : 4 }, (_, j) => ({ uid: `guest-cafe-${i}-${j}`, start: now - 40 * MINUTE, end: now + 80 * MINUTE }));
+          } else if (space.id === 'lounge' && i < 4) {
+            sessions = Array.from({ length: i + 2 }, (_, j) => ({ uid: `guest-lounge-${i}-${j}`, start: now - 20 * MINUTE, end: now + 100 * MINUTE }));
+          }
+          units.push({ id: `${space.prefix}-${String(i).padStart(2, '0')}`, space: space.id, capacity: space.capacity, disabled, sessions, holds: [] });
+        }
+      });
+      return {
+        units,
+        stats: Object.fromEntries(students.map((u, i) => [u.id, { late: i === 0 ? 2 : i === 3 ? 4 : 0, extensions: i === 0 ? 1 : 0, reports: 0, day: dayKey(now) }])),
+        reports: [],
+        warnings: [
+          { id: 'warning-final', uid: 'u1', reason: '만료 후 연장 5회 누적', at: now - 5 * DAY, state: 'final' },
+          { id: 'warning-temp', uid: 'u1', reason: '퇴실 누락 · 사진 확인 후 이용 자동 종료', unit: 'A-31', at: now - DAY, state: 'temporary', appeal: '' },
+          ...Array.from({ length: 4 }, (_, i) => ({ id: `warning-demo-${i}`, uid: 'u4', reason: '만료 후 연장 5회 누적', at: now - (i + 2) * DAY, state: 'final' }))
+        ],
+        history: [
+          { id: 'history-1', uid: 'u1', unit: 'A-08', space: 'library', start: now - DAY - 2 * HOUR, end: now - DAY, action: '정상 퇴실' },
+          { id: 'history-2', uid: 'u1', unit: 'T-05', space: 'cafe', start: now - 2 * DAY - HOUR, end: now - 2 * DAY, action: '정상 퇴실' }
+        ],
+        messages: [
+          { id: 'welcome', uid: 'u1', title: '오늘도 좋은 몰입의 시간을 보내세요.', text: '좌석 목록은 조회 전용입니다. 이용 등록·연장·퇴실은 현장 QR 스캔 또는 부착 코드 입력으로 진행해 주세요.', at: now - 37 * MINUTE, read: false },
+          { id: 'appeal', uid: 'u1', title: '임시 경고에 대한 이의제기가 가능합니다.', text: 'A-31의 퇴실 누락 관련 기록을 통지일로부터 7일 이내에 확인해 주세요.', at: now - DAY, read: false }
+        ],
+        audit: [{ id: 'audit-1', at: now - 37 * MINUTE, text: '가상 학생 김민준 · A-12 이용 등록' }],
+        notified: {}
+      };
+    }
+    function getInitial() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE));
+        if (saved?.db?.units && students.some(u => u.id === saved.userId) && Number.isFinite(saved.offset)) return saved;
+      } catch (error) {}
+      return { db: createData(), offset: 0, userId: 'u1' };
+    }
+    const initial = getInitial();
+
+    function heldCount(unit, now) {
+      return unit.holds.filter(h => h.expires > now).reduce((sum, h) => sum + h.count, 0);
+    }
+    function getStatus(unit, now) {
+      if (unit.disabled) return 'disabled';
+      if (unit.sessions.some(s => s.end <= now)) return 'expired';
+      if (unit.sessions.length || heldCount(unit, now)) return 'occupied';
+      return 'available';
+    }
+    function availableCount(unit, now) {
+      if (unit.disabled || getStatus(unit, now) === 'expired') return 0;
+      if (unit.space === 'cafe' && unit.sessions.length && !heldCount(unit, now)) return 0;
+      return Math.max(0, unit.capacity - unit.sessions.length - heldCount(unit, now));
+    }
+    function addMessage(data, uid, title, text, now) {
+      data.messages.unshift({ id: makeId(), uid, title, text, at: now, read: false });
+    }
+    function audit(data, text, now) {
+      data.audit.unshift({ id: makeId(), text, at: now });
+      data.audit = data.audit.slice(0, 150);
+    }
+    function finishSession(data, unit, session, now, action) {
+      data.history.unshift({ id: makeId(), uid: session.uid, unit: unit.id, space: unit.space, start: session.start, end: now, action });
+      unit.sessions = unit.sessions.filter(s => s.uid !== session.uid);
+      if (unit.space === 'cafe' && !unit.sessions.length) unit.holds = [];
+    }
+    function canAppeal(warning, now) {
+      return warning?.state === 'temporary' && now < warning.at + POLICY.appeal;
+    }
+    function photoOpen(report, now) {
+      return report && ['photo', 'held'].includes(report.state) && now < report.photoDeadline;
+    }
+    function normalizeCode(value) {
+      return value.trim().toUpperCase();
+    }
+    function parseScan(value) {
+      const raw = value.trim();
+      if (/^[ABTZ]-\d{2}$/i.test(raw)) return normalizeCode(raw);
+      try {
+        const url = new URL(raw);
+        if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+        const code = url.searchParams.get('seat');
+        return code && /^[ABTZ]-\d{2}$/i.test(code) ? normalizeCode(code) : '';
+      } catch (error) { return ''; }
+    }
+
+    const Button = ({ children, kind = 'primary', className = '', ...props }) => (
+      <button type="button" className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold active:scale-[.98] ${
+        kind === 'primary' ? 'bg-brand text-white hover:bg-[#066952]' :
+        kind === 'danger' ? 'border border-rose-200 bg-white text-rose-700 hover:bg-rose-50' :
+        kind === 'soft' ? 'bg-emerald-50 text-brand hover:bg-emerald-100' :
+        'border border-line bg-white text-ink hover:bg-slate-50'
+      } ${className}`} {...props}>{children}</button>
+    );
+    function Status({ value, small = false }) {
+      const meta = statusMeta[value];
+      return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${small ? 'text-[11px]' : 'text-xs'}`}><span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`} />{meta.label}</span>;
+    }
+    function Empty({ title = '표시할 내역이 없습니다.', text = '새로운 이용 내역이 생기면 이곳에 표시됩니다.', children }) {
+      return <div className="flex flex-col items-center px-5 py-12 text-center"><span className="mb-3 rounded-full bg-paper p-3 text-muted"><File className="h-5 w-5" aria-hidden="true" /></span><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm leading-relaxed text-muted">{text}</p>{children}</div>;
+    }
+    function Modal({ title, description, onClose, children, wide = false, busy = false }) {
+      const ref = useRef(null), closeRef = useRef(onClose), busyRef = useRef(busy);
+      closeRef.current = onClose; busyRef.current = busy;
+      useEffect(() => {
+        const previous = document.activeElement, overflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const timer = setTimeout(() => {
+          const target = ref.current?.querySelector('[data-autofocus], input:not([type="file"]), textarea, select, button');
+          target?.focus();
+        }, 30);
+        const handler = event => {
+          if (event.key === 'Escape' && !busyRef.current) closeRef.current();
+          if (event.key !== 'Tab') return;
+          const nodes = [...ref.current.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]')];
+          if (!nodes.length) { event.preventDefault(); return; }
+          const first = nodes[0], last = nodes[nodes.length - 1];
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+          else if (!ref.current.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
+        };
+        window.addEventListener('keydown', handler);
+        return () => {
+          clearTimeout(timer);
+          document.body.style.overflow = overflow;
+          window.removeEventListener('keydown', handler);
+          if (previous?.isConnected) previous.focus();
+        };
+      }, []);
+      return <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14251f]/40 p-4" onMouseDown={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+        <section ref={ref} role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby={description ? 'dialog-description' : undefined} className={`relative my-auto max-h-[90dvh] w-full overflow-y-auto rounded-2xl border border-line bg-white p-5 shadow-xl sm:p-6 ${wide ? 'max-w-2xl' : 'max-w-md'}`}>
+          <div className="mb-5 flex items-start justify-between gap-4"><div><h2 id="dialog-title" className="text-xl font-bold tracking-tight">{title}</h2>{description && <p id="dialog-description" className="mt-2 text-sm leading-relaxed text-muted">{description}</p>}</div><button type="button" aria-label="창 닫기" onClick={onClose} disabled={busy} className="rounded-md p-1.5 text-muted hover:bg-paper"><X className="h-5 w-5" aria-hidden="true" /></button></div>
+          {children}
+        </section>
+      </div>;
+    }
+
+    function QrScanner({ onResult }) {
+      const videoRef = useRef(null), streamRef = useRef(null), loopRef = useRef(0), activeRef = useRef(false);
+      const [on, setOn] = useState(false), [message, setMessage] = useState('');
+      function stop() {
+        activeRef.current = false;
+        cancelAnimationFrame(loopRef.current);
+        streamRef.current?.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+        setOn(false);
+      }
+      useEffect(() => () => {
+        activeRef.current = false;
+        cancelAnimationFrame(loopRef.current);
+        streamRef.current?.getTracks().forEach(track => track.stop());
+      }, []);
+      async function start() {
+        if (!window.BarcodeDetector || !navigator.mediaDevices?.getUserMedia) {
+          setMessage('이 브라우저에서는 카메라 QR 인식을 지원하지 않습니다. 아래에 부착 코드를 입력해 주세요. 카메라는 보안 연결과 지원 브라우저가 필요합니다.');
+          return;
+        }
+        activeRef.current = true;
+        setOn(true); setMessage('카메라 권한을 허용하고 현장의 QR을 화면에 맞춰 주세요.');
+        try {
+          const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+          if (!activeRef.current || !videoRef.current) { stream.getTracks().forEach(track => track.stop()); return; }
+          streamRef.current = stream;
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+          const tick = async () => {
+            if (!activeRef.current || !videoRef.current) return;
+            try {
+              const found = await detector.detect(videoRef.current);
+              if (!activeRef.current) return;
+              if (found.length) {
+                const code = parseScan(found[0].rawValue);
+                if (code) { stop(); onResult(code, 'scan'); return; }
+                setMessage('지원하는 좌석 QR이 아닙니다. 부착 코드를 직접 입력할 수 있습니다.');
+              }
+            } catch (error) {}
+            if (activeRef.current) loopRef.current = requestAnimationFrame(tick);
+          };
+          tick();
+        } catch (error) {
+          if (activeRef.current) { stop(); setMessage('카메라를 사용할 수 없습니다. 권한을 확인하거나 아래에 부착 코드를 입력해 주세요.'); }
+        }
+      }
+      return <div>
+        <div className="relative flex aspect-[16/9] items-center justify-center overflow-hidden rounded-xl border border-line bg-[#f0f5f2]">
+          {on ? <video ref={videoRef} muted playsInline className="h-full w-full object-cover" aria-label="좌석 QR 인식용 카메라 화면" /> :
+          <div className="px-6 text-center"><Grid className="mx-auto mb-3 h-10 w-10 text-brand" aria-hidden="true" /><p className="text-sm font-semibold">현장에 부착된 QR을 스캔하세요</p><p className="mt-1 text-xs text-muted">카메라는 스캔 중에만 사용됩니다.</p></div>}
+        </div>
+        <Button kind="secondary" className="mt-3 w-full" onClick={on ? stop : start}><Video className="h-4 w-4" aria-hidden="true" />{on ? '카메라 끄기' : '카메라로 QR 스캔'}</Button>
+        {message && <p role="status" className="mt-2 text-xs leading-relaxed text-muted">{message}</p>}
+      </div>;
+    }
+
+    function App() {
+      const [db, setDb] = useState(initial.db), [offset, setOffset] = useState(initial.offset);
+      const [now, setNow] = useState(Date.now() + initial.offset), [userId, setUserId] = useState(initial.userId);
+      const [page, setPage] = useState('spaces'), [spaceId, setSpaceId] = useState('library');
+      const [collapsed, setCollapsed] = useState(false), [drawer, setDrawer] = useState(false);
+      const [modal, setModal] = useState(null), [auth, setAuth] = useState(null);
+      const [code, setCode] = useState(''), [groupSize, setGroupSize] = useState(1);
+      const [formError, setFormError] = useState(''), [toast, setToast] = useState('');
+      const [search, setSearch] = useState(''), [filter, setFilter] = useState('all');
+      const [loading, setLoading] = useState(false), [storageError, setStorageError] = useState(false);
+      const [historyTab, setHistoryTab] = useState('history'), [adminTab, setAdminTab] = useState('units');
+      const [appealText, setAppealText] = useState(''), [photo, setPhoto] = useState(null);
+      const [photoResult, setPhotoResult] = useState('confirmed'), [busy, setBusy] = useState(false);
+      const timerRef = useRef(null);
+      const update = fn => setDb(previous => { const next = clone(previous); fn(next); return next; });
+      const notify = text => setToast(text);
+
+      useEffect(() => {
+        const timer = setInterval(() => setNow(Date.now() + offset), 1000);
+        return () => clearInterval(timer);
+      }, [offset]);
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE, JSON.stringify({ db, offset, userId })); setStorageError(false); }
+        catch (error) { setStorageError(true); }
+      }, [db, offset, userId]);
+      useEffect(() => {
+        if (!toast) return;
+        const timer = setTimeout(() => setToast(''), 4500);
+        return () => clearTimeout(timer);
+      }, [toast]);
+      useEffect(() => () => clearTimeout(timerRef.current), []);
+      useEffect(() => {
+        if (!drawer) return;
+        const mq = window.matchMedia('(min-width: 1024px)');
+        const onChange = event => { if (event.matches) setDrawer(false); };
+        mq.addEventListener('change', onChange);
+        return () => mq.removeEventListener('change', onChange);
+      }, [drawer]);
+
+      const user = students.find(u => u.id === userId), stats = db.stats[userId];
+      const todayExtensions = stats.day === dayKey(now) ? stats.extensions : 0;
+      const todayReports = stats.day === dayKey(now) ? stats.reports : 0;
+      const finalWarnings = db.warnings.filter(w => w.uid === userId && w.state === 'final').length;
+      const myUnit = db.units.find(u => u.sessions.some(s => s.uid === userId));
+      const mySession = myUnit?.sessions.find(s => s.uid === userId);
+      const myMessages = db.messages.filter(m => m.uid === userId);
+      const unread = myMessages.filter(m => !m.read).length;
+      const space = spaces.find(s => s.id === spaceId);
+      const spaceUnits = db.units.filter(u => u.space === spaceId);
+      const availableTotal = db.units.reduce((sum, u) => sum + availableCount(u, now), 0);
+      const capacityTotal = db.units.reduce((sum, u) => sum + u.capacity, 0);
+      const activeTotal = db.units.reduce((sum, u) => sum + u.sessions.length, 0);
+      const selectedUnit = db.units.find(u => u.id === modal?.unitId);
+      const activeReport = unitId => db.reports.some(r => r.unit === unitId && ['waiting', 'photo', 'held'].includes(r.state));
+
+      const currentMinute = Math.floor(now / MINUTE);
+      useEffect(() => {
+        update(data => {
+          data.units.forEach(unit => {
+            unit.holds = unit.holds.filter(hold => {
+              if (hold.count <= 0) return false;
+              if (hold.expires > now) return true;
+              if (hold.reset) unit.sessions.forEach(s => { s.end = hold.expires + POLICY.duration; });
+              addMessage(data, hold.owner, '공동 이용 인증 기한이 종료되었습니다.', `${unit.id}의 미인증 ${hold.count}명분을 해제하고 인증된 인원으로 이용 시간을 시작했습니다.`, now);
+              audit(data, `${unit.id} · 미인증 확보 해제`, now);
+              return false;
+            });
+            unit.sessions.forEach(session => {
+              if (!data.stats[session.uid]) return;
+              const remaining = session.end - now;
+              if (remaining > POLICY.notice) return;
+              const expired = remaining <= 0;
+              const key = `${session.uid}-${unit.id}-${session.end}-${expired ? Math.floor(-remaining / POLICY.notice) : 'before'}`;
+              if (data.notified[key]) return;
+              data.notified[key] = true;
+              addMessage(data, session.uid, expired ? '이용 시간이 만료되었습니다.' : '이용 종료까지 10분 이내입니다.', `${unit.id} · 현장 QR 또는 부착 코드로 연장하거나 퇴실해 주세요.${expired ? ' 만료 상태 자체는 경고가 아닙니다.' : ''}`, now);
+            });
+          });
+          data.reports.forEach(report => {
+            if (report.state === 'waiting' && now >= report.deadline) {
+              report.state = 'photo'; report.photoDeadline = now + POLICY.photoWindow;
+              addMessage(data, report.reporter, '좌석 사진 제출이 필요합니다.', `${report.unit}의 응답 기한이 지났습니다. 5분 이내에 사진을 제출해 주세요.`, now);
+            } else if (['photo','held'].includes(report.state) && now >= report.photoDeadline) {
+              report.state = 'closed';
+              addMessage(data, report.reporter, '사진 확인 기한이 종료되었습니다.', '신고만 종료되었으며 좌석 해제와 경고는 발생하지 않았습니다.', now);
+            }
+          });
+          data.units.forEach(unit => {
+            const reported = data.reports.some(r => r.unit === unit.id && ['waiting','photo','held'].includes(r.state));
+            if (reported) return;
+            unit.sessions.filter(s => s.end <= now && dayKey(s.end) !== dayKey(now)).forEach(s => finishSession(data, unit, s, now, '자정 자동 정리'));
+          });
+          data.warnings.forEach(w => {
+            if (w.state === 'temporary' && now >= w.at + POLICY.appeal) {
+              w.state = 'final';
+              addMessage(data, w.uid, '임시 경고가 확정되었습니다.', '7일 이내에 이의제기가 접수되지 않아 확정되었습니다.', now);
+            }
+          });
+        });
+      }, [currentMinute]);
+
+      function closeModal() {
+        if (busy) return;
+        setModal(null); setAuth(null); setCode(''); setFormError('');
+      }
+      function go(next) {
+        setPage(next); setDrawer(false); setSearch(''); setFilter('all');
+      }
+      // 목록 경로: 상세 조회만 열며 인증 정보는 만들지 않습니다.
+      function openDetails(unitId) {
+        setAuth(null); setCode(''); setFormError('');
+        setModal({ type: 'details', unitId });
+      }
+      // 현장 인증 경로: 목록의 좌석 번호를 입력값으로 전달하지 않습니다.
+      function openAuth(intent = 'register', expectedUnitId = null) {
+        setDrawer(false); setAuth(null); setCode(''); setFormError(''); setGroupSize(1);
+        setModal({ type: 'authenticate', intent, expectedUnitId });
+      }
+      function verifyCode(raw, method) {
+        if (modal?.type !== 'authenticate') return;
+        const normalized = normalizeCode(raw);
+        const unit = db.units.find(u => u.id === normalized);
+        if (!/^[ABTZ]-\d{2}$/.test(normalized) || !unit) {
+          setFormError('등록된 부착 코드가 아닙니다. 현장의 영문·숫자 코드를 정확히 입력해 주세요.');
+          document.getElementById('seat-code')?.focus(); return;
+        }
+        if (modal.expectedUnitId && modal.expectedUnitId !== unit.id) {
+          setFormError('현재 이용 중인 자리의 코드를 인증해 주세요. 다른 자리의 코드는 사용할 수 없습니다.');
+          document.getElementById('seat-code')?.focus(); return;
+        }
+        const authenticated = { unitId: unit.id, uid: userId, method, at: Date.now(), nonce: makeId() };
+        setAuth(authenticated); setCode(''); setFormError('');
+        setModal({ type: 'actions', unitId: unit.id, intent: modal.intent });
+      }
+      // 모든 이용 변경은 이 검사를 통과해야 하며 상세 조회 모달에서는 실행할 수 없습니다.
+      function requireAuth() {
+        if (modal?.type !== 'actions' || !selectedUnit || !auth ||
+            auth.unitId !== selectedUnit.id || auth.uid !== userId ||
+            !['scan', 'manual'].includes(auth.method) || Date.now() - auth.at > 5 * MINUTE) {
+          setAuth(null);
+          setModal({ type: 'authenticate', intent: 'register', expectedUnitId: null });
+          setCode(''); setFormError('인증이 없거나 유효 시간이 지났습니다. 현장 코드를 다시 인증해 주세요.');
+          return false;
+        }
+        return true;
+      }
+      function resetDaily(data) {
+        const stat = data.stats[userId];
+        if (stat.day !== dayKey(now)) { stat.day = dayKey(now); stat.extensions = 0; stat.reports = 0; }
+        return stat;
+      }
+      function resolveReports(data, unitId) {
+        data.reports.filter(r => r.unit === unitId && ['waiting','photo','held'].includes(r.state)).forEach(r => {
+          r.state = 'resolved';
+          addMessage(data, r.reporter, '기존 이용자가 응답했습니다.', `${unitId}의 연장 또는 퇴실로 확인 절차를 종료했습니다.`, now);
+        });
+      }
+      function enroll() {
+        if (!requireAuth()) return;
+        if (finalWarnings >= POLICY.warnLimit) return setFormError('확정 경고 5회로 해당 학기 이용이 제한됩니다.');
+        if (myUnit) return setFormError('이미 이용 중인 자리가 있습니다. 해당 자리에서 먼저 퇴실해 주세요.');
+        if (selectedUnit.disabled || getStatus(selectedUnit, now) === 'expired' || activeReport(selectedUnit.id)) return setFormError('현재 이 자리에는 이용 등록을 할 수 없습니다.');
+        const held = heldCount(selectedUnit, now);
+        const joining = selectedUnit.space === 'cafe' && held > 0;
+        if (!joining && (availableCount(selectedUnit, now) < 1 || groupSize > availableCount(selectedUnit, now))) return setFormError('확보 가능한 자리가 부족하거나 다른 팀이 이용 중입니다.');
+        update(data => {
+          const unit = data.units.find(u => u.id === selectedUnit.id);
+          unit.sessions.push({ uid: userId, start: now, end: unit.space === 'cafe' && unit.sessions.length ? unit.sessions[0].end : now + POLICY.duration });
+          if (joining) {
+            const hold = unit.holds.find(h => h.expires > now && h.count > 0);
+            hold.count--;
+            if (!heldCount(unit, now)) unit.sessions.forEach(s => { s.end = now + POLICY.duration; });
+          } else if (unit.space === 'cafe' && groupSize > 1) {
+            unit.holds.push({ owner: userId, count: groupSize - 1, expires: now + POLICY.team, reset: true });
+          }
+          audit(data, `${user.name} · ${unit.id} · ${auth.method === 'scan' ? 'QR 스캔' : '부착 코드 입력'} 후 이용 등록`, now);
+          addMessage(data, userId, '이용 등록이 완료되었습니다.', `${unit.id} · ${heldCount(unit, now) ? '팀원 전원이 인증하면 2시간이 시작됩니다.' : `종료 예정 ${time(now + POLICY.duration)}`}`, now);
+        });
+        closeModal(); notify('현장 코드 인증 후 이용 등록이 완료되었습니다.');
+      }
+      function extend() {
+        if (!requireAuth()) return;
+        const session = selectedUnit.sessions.find(s => s.uid === userId);
+        if (!session) return setFormError('본인이 이용 중인 자리만 연장할 수 있습니다.');
+        if (selectedUnit.disabled) return setFormError('운영이 중지된 자리입니다. 퇴실 후 다른 자리를 이용해 주세요.');
+        if (heldCount(selectedUnit, now)) return setFormError('팀원 인증 대기 중에는 연장할 수 없습니다.');
+        if (todayExtensions >= POLICY.extLimit) return setFormError('오늘의 최대 연장 횟수 10회에 도달했습니다.');
+        const late = session.end <= now;
+        update(data => {
+          const unit = data.units.find(u => u.id === selectedUnit.id), stat = resetDaily(data);
+          const mine = unit.sessions.find(s => s.uid === userId);
+          mine.end = (late ? now : mine.end) + POLICY.duration;
+          if (unit.space === 'cafe') unit.sessions.forEach(s => { s.end = mine.end; });
+          stat.extensions++;
+          if (late && ++stat.late >= POLICY.lateLimit) {
+            stat.late = 0;
+            data.warnings.unshift({ id: makeId(), uid: userId, reason: '만료 후 연장 5회 누적', at: now, state: 'final' });
+          }
+          resolveReports(data, unit.id);
+          audit(data, `${user.name} · ${unit.id} · 현장 인증 후 2시간 연장`, now);
+          unit.sessions.forEach(s => addMessage(data, s.uid, '이용 시간이 연장되었습니다.', `${unit.id} · 종료 예정 ${fullDate(mine.end)}`, now));
+        });
+        closeModal(); notify(late ? '현재 시각부터 2시간 연장했습니다.' : '기존 종료 예정 시각에 2시간을 추가했습니다.');
+      }
+      function checkout() {
+        if (!requireAuth()) return;
+        if (!selectedUnit.sessions.some(s => s.uid === userId)) return setFormError('본인의 이용 기록이 없습니다.');
+        update(data => {
+          const unit = data.units.find(u => u.id === selectedUnit.id);
+          finishSession(data, unit, unit.sessions.find(s => s.uid === userId), now, '정상 퇴실');
+          if (unit.space !== 'cafe' || !unit.sessions.length) resolveReports(data, unit.id);
+          addMessage(data, userId, '퇴실이 완료되었습니다.', `${unit.id} 이용을 종료했습니다.${unit.space === 'cafe' && unit.sessions.length ? ' 남은 팀원도 각자 퇴실 인증해야 합니다.' : ''}`, now);
+          audit(data, `${user.name} · ${unit.id} · 현장 인증 후 정상 퇴실`, now);
+        });
+        closeModal(); notify('정상적으로 퇴실했습니다. 수고하셨어요!');
+      }
+      function reportSeat() {
+        if (!requireAuth()) return;
+        if (selectedUnit.sessions.some(s => s.uid === userId)) return setFormError('본인이 이용 중인 자리는 연장하거나 퇴실해 주세요.');
+        if (todayReports >= POLICY.reportLimit) return setFormError('오늘의 확인 요청 한도 2회를 모두 사용했습니다.');
+        if (getStatus(selectedUnit, now) !== 'expired' || activeReport(selectedUnit.id)) return setFormError('확인 필요 상태이며 다른 확인 절차가 없는 자리만 요청할 수 있습니다.');
+        update(data => {
+          resetDaily(data).reports++;
+          const targets = selectedUnit.sessions.filter(s => s.end <= now).map(s => s.uid);
+          data.reports.unshift({ id: makeId(), unit: selectedUnit.id, reporter: userId, targets, at: now, deadline: now + POLICY.response, state: 'waiting' });
+          targets.forEach(uid => addMessage(data, uid, '이용 중인 좌석에 확인 요청이 접수되었습니다.', `${selectedUnit.id} · 10분 이내에 현장 코드로 연장하거나 퇴실해 주세요.`, now));
+          audit(data, `${selectedUnit.id} · 현장 인증 후 확인 요청 접수`, now);
+        });
+        closeModal(); go('notifications'); notify('확인 요청을 접수했습니다. 기존 이용자의 응답을 기다립니다.');
+      }
+      function refresh() {
+        setLoading(true);
+        clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => {
+          setNow(Date.now() + offset); setLoading(false);
+          notify('현재 브라우저의 이용 현황을 갱신했습니다.');
+        }, 550);
+      }
+      function advance(minutes) {
+        setAuth(null);
+        setOffset(value => value + minutes * MINUTE);
+        setNow(Date.now() + offset + minutes * MINUTE);
+        notify(`시연 시간을 ${minutes >= 1440 ? `${number(minutes / 1440)}일` : `${number(minutes)}분`} 이동했습니다.`);
+      }
+      function sendAppeal() {
+        const warning = db.warnings.find(w => w.id === modal.warningId);
+        if (appealText.trim().length < 10) {
+          setFormError('상황을 확인할 수 있도록 사유를 10자 이상 작성해 주세요.');
+          document.getElementById('appeal-text')?.focus(); return;
+        }
+        if (!canAppeal(warning, now)) return setFormError('이의제기 기한이 지났거나 이미 처리된 경고입니다.');
+        setBusy(true);
+        timerRef.current = setTimeout(() => {
+          setDb(previous => {
+            const next = clone(previous), target = next.warnings.find(w => w.id === warning.id);
+            if (canAppeal(target, Date.now() + offset)) {
+              target.state = 'appealed'; target.appeal = appealText.trim();
+              addMessage(next, userId, '이의제기가 접수되었습니다.', '운영자의 검토를 기다리고 있습니다. 검토 중인 경고는 확정 경고에 포함되지 않습니다.', Date.now() + offset);
+            }
+            return next;
+          });
+          setBusy(false); setModal(null); notify('이의제기를 제출했습니다.');
+        }, 650);
+      }
+      function verifyPhoto() {
+        const reportId = modal.reportId;
+        if (!photo) { setFormError('좌석 상태가 보이는 사진 파일을 선택해 주세요.'); document.getElementById('photo-input')?.focus(); return; }
+        if (!photoOpen(db.reports.find(r => r.id === reportId), now)) return setFormError('사진 제출 기한이 지났습니다.');
+        setBusy(true);
+        timerRef.current = setTimeout(() => {
+          setDb(previous => {
+            const next = clone(previous), report = next.reports.find(r => r.id === reportId), at = Date.now() + offset;
+            if (!photoOpen(report, at)) return next;
+            report.photoName = photo.name;
+            const unit = next.units.find(u => u.id === report.unit);
+            if (photoResult === 'confirmed') {
+              report.state = 'released';
+              unit.sessions.filter(s => s.end <= at && report.targets.includes(s.uid)).forEach(s => {
+                finishSession(next, unit, s, at, '사진 확인 후 자동 종료');
+                next.warnings.unshift({ id: makeId(), uid: s.uid, unit: unit.id, reason: '퇴실 누락 · 사진 확인 후 이용 자동 종료', at, state: 'temporary', appeal: '' });
+                addMessage(next, s.uid, '이용 자동 종료 및 임시 경고 안내', `${unit.id} · 7일 이내에 이의제기할 수 있습니다.`, at);
+              });
+            } else { report.state = 'held'; report.photoDeadline = at + POLICY.photoWindow; }
+            audit(next, `${unit.id} · 사진 검증 시연 · ${photoResult === 'confirmed' ? '확인 완료' : '해제 보류'}`, at);
+            return next;
+          });
+          setBusy(false); setModal(null); setPhoto(null); notify('사진 확인 시연을 완료했습니다. 실제 AI 판별은 수행하지 않습니다.');
+        }, 850);
+      }
+      function reviewWarning(warningId, accept) {
+        update(data => {
+          const warning = data.warnings.find(w => w.id === warningId);
+          if (warning.state !== 'appealed') return;
+          warning.state = accept ? 'cancelled' : 'final';
+          addMessage(data, warning.uid, '이의제기 검토 결과 안내', accept ? '임시 경고가 취소되었습니다.' : '경고가 최종 확정되었습니다.', now);
+          audit(data, `${warning.unit || '이용 기록'} · 이의제기 검토 시연 · ${accept ? '취소' : '확정'}`, now);
+        });
+        notify('이의제기 검토 결과를 반영했습니다.');
+      }
+      function downloadAudit() {
+        const rows = [['일시', '운영 기록'], ...db.audit.map(a => [fullDate(a.at), a.text])];
+        const csv = '\ufeff' + rows.map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const a = document.createElement('a'); a.href = url; a.download = '한동자리_운영기록.csv'; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      const navItems = [
+        { id: 'spaces', label: '학습공간 현황', icon: Grid },
+        { id: 'history', label: '내 이용 내역', icon: Clock },
+        { id: 'notifications', label: '알림', icon: Bell },
+        { id: 'guide', label: '이용 안내', icon: Info }
+      ];
+      const pageTitles = {
+        spaces: ['학습공간 현황', '지금, 나에게 맞는 몰입의 공간을 찾아보세요.'],
+        history: ['내 이용 내역', '이용 기록과 경고 현황을 확인하세요.'],
+        notifications: ['알림', '좌석 이용에 필요한 소식을 모아두었어요.'],
+        guide: ['이용 안내', '함께 쓰는 학습공간, 이렇게 이용해 주세요.'],
+        admin: ['운영 관리', '좌석 상태와 예외 처리 기록을 확인하는 시연 화면입니다.']
+      };
+      function SideContent({ mobile = false }) {
+        const compact = collapsed && !mobile;
+        return <div className="flex h-full flex-col">
+          <a href="#main" onClick={() => go('spaces')} aria-label="한동자리 홈" className={`flex items-center gap-3 px-6 py-8 ${compact ? 'justify-center px-3' : ''}`}>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-white"><Grid className="h-5 w-5" aria-hidden="true" /></span>
+            {!compact && <span><span className="block text-xl font-extrabold tracking-tight">한동자리<span className="text-brand">.</span></span><span className="mt-0.5 block text-[10px] text-muted">한동대학교 학습공간</span></span>}
+          </a>
+          {!compact && <div className="px-6 pb-3 text-[10px] font-semibold text-muted">나의 학습공간</div>}
+          <nav aria-label="주 메뉴" className="space-y-1 px-3">{navItems.map(item => <button type="button" key={item.id} title={item.label} aria-label={compact ? item.label : undefined} aria-current={page === item.id ? 'page' : undefined} onClick={() => go(item.id)} className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-[13px] ${compact ? 'justify-center' : ''} ${page === item.id ? 'bg-[#eaf5ef] font-bold text-brand' : 'text-muted hover:bg-paper hover:text-ink'}`}><item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />{!compact && <><span className="flex-1 text-left">{item.label}</span>{item.id === 'notifications' && unread > 0 && <span className="rounded-md bg-brand px-1.5 py-0.5 text-[10px] text-white">{number(unread)}</span>}</>}</button>)}</nav>
+          <div className="mx-6 my-6 border-t border-line" />
+          <nav aria-label="시연 메뉴" className="px-3"><button type="button" title="운영 관리 시연" aria-label={compact ? '운영 관리 시연' : undefined} onClick={() => go('admin')} className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-[13px] ${compact ? 'justify-center' : ''} ${page === 'admin' ? 'bg-[#eaf5ef] font-bold text-brand' : 'text-muted hover:bg-paper'}`}><Settings className="h-[18px] w-[18px]" aria-hidden="true" />{!compact && <span>운영 관리 <span className="ml-1 text-[10px]">시연</span></span>}</button></nav>
+          <div className="mt-auto p-4">
+            {!compact && <div className="mt-8 rounded-xl border border-line bg-[#fafcfb] p-4"><p className="mb-2 flex items-center gap-2 font-semibold text-brand"><Code2 className="h-4 w-4" aria-hidden="true" />프로토타입 안내</p><p className="text-xs leading-relaxed text-muted">가상 계정과 시연용 부착 코드로 동작합니다. 실제 학교 인증과 연결되지 않습니다.</p><button type="button" onClick={() => { setDrawer(false); setModal({ type: 'demo' }); }} className="mt-3 flex items-center gap-1 text-xs font-semibold text-brand hover:underline">시연 설정<ChevronRight className="h-3 w-3" aria-hidden="true" /></button></div>}
+            {!mobile && <button type="button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? '사이드바 펼치기' : '사이드바 접기'} className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg py-2 text-xs text-muted hover:bg-paper"><Menu className="h-4 w-4" aria-hidden="true" />{!compact && '메뉴 접기'}</button>}
+            {!compact && <p className="mt-5 px-2 text-[10px] text-muted">더 나은 학습의 시작, 한동자리</p>}
+          </div>
+        </div>;
+      }
+
+      function renderMySeat() {
+        const remaining = mySession ? Math.max(0, Math.ceil((mySession.end - now) / 1000)) : 0;
+        const clock = [Math.floor(remaining / 3600), Math.floor(remaining % 3600 / 60), remaining % 60].map(v => String(v).padStart(2, '0')).join(':');
+        const expired = mySession && mySession.end <= now;
+        const progress = mySession ? Math.max(0, Math.min(100, (mySession.end - now) / (mySession.end - mySession.start) * 100)) : 0;
+        const mySpace = spaces.find(s => s.id === myUnit?.space);
+        return <section className="overflow-hidden rounded-xl border border-[#c9dfd4] bg-white shadow-soft">
+          <div className="flex items-center justify-between border-b border-[#dfebe4] bg-[#f1f8f4] px-5 py-4"><h2 className="flex items-center gap-2 font-bold"><Clock className="h-4 w-4 text-brand" aria-hidden="true" />내 이용 현황</h2>{myUnit && <Status value={expired ? 'expired' : 'occupied'} small />}</div>
+          {myUnit ? <div className="p-5">
+            <div className="mb-5 flex items-center gap-3"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#f0f5f2] font-mono text-sm font-semibold text-brand">{myUnit.id}</span><div><h3 className="font-bold">{mySpace.name}</h3><p className="mt-1 text-xs text-muted">{mySpace.location} · {mySpace.unit} {myUnit.id}</p></div></div>
+            <p className="text-xs text-muted">{expired ? '이용 시간이 만료되었어요' : '남은 이용 시간'}</p><p className={`my-2 font-mono text-[34px] font-medium tracking-[-.05em] tabular-nums ${expired ? 'text-orange-800' : ''}`}>{clock}</p>
+            <div className="mb-3 mt-4 h-1.5 overflow-hidden rounded-full bg-[#e8eeea]" role="progressbar" aria-label="남은 이용 시간" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(progress)}><div className={`h-full rounded-full ${expired ? 'bg-orange-500' : 'bg-brand'}`} style={{ width: `${progress}%` }} /></div>
+            <div className="flex justify-between text-[11px] text-muted"><span>시작 {time(mySession.start)}</span><span>종료 {time(mySession.end)}</span></div>
+            <div className="mt-5 grid grid-cols-2 gap-2"><Button className="px-2" onClick={() => openAuth('extend', myUnit.id)}><Plus className="h-4 w-4" aria-hidden="true" />이용 연장</Button><Button kind="secondary" className="px-2" onClick={() => openAuth('checkout', myUnit.id)}>퇴실하기</Button></div>
+            <p className="mt-3 text-center text-[11px] leading-relaxed text-muted">버튼을 누른 뒤 현장 QR 또는 부착 코드를<br />다시 인증해야 처리됩니다.</p>
+            {!!heldCount(myUnit, now) && <p className="mt-4 rounded-lg bg-paper p-3 text-xs leading-relaxed">인증 완료 {number(myUnit.sessions.length)}명 · 인증 대기 {number(heldCount(myUnit, now))}명<br />최초 등록 후 30분 이내 개별 인증해 주세요.</p>}
+            <div className="mt-5 flex justify-between border-t border-line pt-4 text-xs"><span className="text-muted">오늘 연장 횟수</span><span className="font-semibold">{number(todayExtensions)} <span className="font-normal text-muted">/ 10회</span></span></div>
+          </div> : <div className="px-5 py-8 text-center"><span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-brand"><Grid className="h-5 w-5" aria-hidden="true" /></span><h3 className="font-bold">아직 이용 중인 자리가 없어요</h3><p className="mt-2 text-xs leading-relaxed text-muted">목록에서 빈자리를 확인한 뒤,<br />현장의 QR 또는 부착 코드를 인증하세요.</p><Button className="mt-5 w-full" onClick={() => openAuth()}><Grid className="h-4 w-4" aria-hidden="true" />현장 QR · 코드 인증</Button>{finalWarnings >= 5 && <p className="mt-3 text-xs text-rose-700">확정 경고 5회로 해당 학기 이용 제한 상태입니다.</p>}</div>}
+        </section>;
+      }
+      function renderSeat(unit) {
+        const status = getStatus(unit, now), mine = unit.sessions.some(s => s.uid === userId);
+        return <button type="button" key={unit.id} onClick={() => openDetails(unit.id)} aria-label={`${unit.id}, ${statusMeta[status].label}${mine ? ', 내 자리' : ''}, 상세 조회 전용`} className={`seat flex min-w-0 flex-col items-center justify-center rounded-lg border ${unit.capacity > 1 ? 'h-[88px]' : 'h-[56px] sm:h-[60px]'} ${mine ? '!border-brand !bg-brand !text-white ring-4 ring-[#dceee5]' : statusMeta[status].style}`}>
+          <span className="font-mono text-[10px] font-medium sm:text-xs">{unit.id}</span><span className="mt-1 text-[8px] sm:text-[9px]">{mine ? '내 자리' : unit.capacity > 1 ? `${unit.sessions.length + heldCount(unit, now)}/${unit.capacity}명` : statusMeta[status].label}</span>
+        </button>;
+      }
+      function renderSpaces() {
+        const remaining = spaceUnits.reduce((sum, u) => sum + availableCount(u, now), 0);
+        const filtered = spaceUnits.filter(u => u.id.toLowerCase().includes(search.toLowerCase().trim()) && (filter === 'all' || (filter === 'available' ? availableCount(u, now) > 0 : getStatus(u, now) === filter)));
+        return <>
+          <section aria-label="전체 이용 지표" className="mb-7 grid grid-cols-2 gap-y-5 rounded-xl border border-line bg-white py-5 shadow-soft md:grid-cols-4">
+            {[
+              ['이용 가능한 자리', availableTotal, `전체 ${number(capacityTotal)}명 수용`, '명'],
+              ['이용 중인 학생', activeTotal, '인증 기록 기준', '명'],
+              ['운영 중인 학습공간', spaces.length, '공간별 관리 방식 적용', '곳'],
+              ['오늘 나의 연장', todayExtensions, '하루 최대 10회', '회']
+            ].map(([label, value, sub, unit], i) => <div key={label} className={`px-5 md:px-6 ${i % 2 || i === 2 ? 'border-line md:border-l' : ''} ${i % 2 ? 'border-l' : ''}`}><p className="mb-2 text-xs text-muted">{label}</p><p className="flex items-baseline gap-1.5"><span className={`text-[29px] font-semibold leading-tight tracking-tight tabular-nums ${i === 0 ? 'text-brand' : ''}`}>{number(value)}</span><span className="text-xs text-muted">{unit}</span></p><p className="mt-1.5 text-[10px] text-muted">{sub}</p></div>)}
+          </section>
+          <section className="mb-6" aria-labelledby="space-list-title">
+            <div className="mb-3 flex items-center justify-between"><h2 id="space-list-title" className="text-base font-bold">어디에서 공부할까요?</h2><span className="text-[11px] text-muted">학습공간 {number(spaces.length)}곳</span></div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{spaces.map(s => {
+              const units = db.units.filter(u => u.space === s.id), total = units.reduce((sum,u) => sum + u.capacity,0), free = units.reduce((sum,u) => sum + availableCount(u,now),0), selected = s.id === spaceId;
+              return <button type="button" key={s.id} aria-pressed={selected} onClick={() => { setSpaceId(s.id); setFilter('all'); setSearch(''); }} className={`rounded-xl border p-4 text-left shadow-soft ${selected ? 'border-brand bg-[#eff7f2] ring-1 ring-brand' : 'border-line bg-white hover:border-[#afc8ba]'}`}><div className="mb-3 flex items-center justify-between"><span className={`rounded-md p-1.5 ${selected ? 'bg-[#dceee3] text-brand' : 'bg-paper text-muted'}`}><s.icon className="h-4 w-4" aria-hidden="true" /></span><span className="ml-auto text-[10px] text-muted">{s.type}</span>{selected && <Check className="ml-2 h-3.5 w-3.5 text-brand" aria-hidden="true" />}</div><h3 className="font-bold">{s.name}</h3><p className="mt-1 flex items-center gap-1 text-[11px] text-muted"><MapPin className="h-3 w-3" aria-hidden="true" />{s.location} · {s.unit} 단위</p><p className="mt-4"><span className="text-xl font-bold tabular-nums text-brand">{number(free)}</span><span className="ml-1 text-xs text-muted">/ {number(total)}명 이용 가능</span></p><div className="mt-2.5 h-1 overflow-hidden rounded-full bg-[#e2eae5]"><div className="h-full rounded-full bg-brand" style={{ width: `${free/total*100}%` }} /></div></button>;
+            })}</div>
+          </section>
+          <div className="mb-5 flex flex-col justify-between gap-4 rounded-xl border border-[#c9dfd4] bg-[#edf6f0] p-4 sm:flex-row sm:items-center">
+            <div className="flex gap-3"><span className="mt-0.5 text-brand"><Eye className="h-5 w-5" aria-hidden="true" /></span><div><h2 className="text-sm font-bold">목록에서는 확인만, 이용 등록은 현장에서</h2><p className="mt-1 text-xs leading-relaxed text-muted">좌석 선택으로 등록되지 않아요. 도착한 자리의 QR을 스캔하거나 부착 코드를 입력해 주세요.</p></div></div>
+            <Button className="shrink-0" onClick={() => openAuth()}><Grid className="h-4 w-4" aria-hidden="true" />QR · 코드 인증</Button>
+          </div>
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_292px]">
+            <section className="min-w-0 rounded-xl border border-line bg-white shadow-soft" aria-labelledby="seat-map-title">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5"><div className="flex flex-wrap items-center gap-2"><h2 id="seat-map-title" className="font-bold">{space.name}</h2><span className="rounded-md bg-[#edf6f0] px-2 py-1 text-[10px] font-semibold text-brand">잔여 {number(remaining)}명</span></div><div className="flex items-center gap-2"><label htmlFor="seat-filter" className="sr-only">좌석 상태</label><select id="seat-filter" value={filter} onChange={e => setFilter(e.target.value)} className="rounded-lg border border-line bg-white px-2 py-1.5 text-xs text-muted"><option value="all">전체 상태</option>{Object.entries(statusMeta).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}</select><button type="button" aria-label="현황 새로고침" disabled={loading} onClick={refresh} className="rounded-lg p-2 text-muted hover:bg-paper"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /></button></div></div>
+              <div className="px-3 py-4 sm:px-5">
+                <div className="mb-4 flex flex-wrap gap-x-3 gap-y-2">{Object.keys(statusMeta).map(key => <Status key={key} value={key} small />)}</div>
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><p className="flex items-center gap-1.5 text-[11px] font-medium text-muted"><Eye className="h-3.5 w-3.5" aria-hidden="true" />좌석을 누르면 상세 정보만 표시됩니다.</p><div className="relative w-full sm:w-36"><label htmlFor="seat-search" className="sr-only">좌석 번호 검색</label><Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted" aria-hidden="true" /><input id="seat-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="좌석 번호 검색" className="w-full rounded-lg border border-line py-1.5 pl-8 pr-2 text-xs" /></div></div>
+                {loading ? <div role="status" aria-label="좌석 불러오는 중" className="grid grid-cols-4 gap-3 sm:grid-cols-8">{Array.from({length: 48}, (_, i) => <div key={i} className="h-[60px] animate-pulse rounded-lg bg-paper" />)}</div> :
+                !filtered.length ? <Empty title="조건에 맞는 자리가 없습니다." text="검색어나 상태 필터를 변경해 보세요."><Button kind="secondary" className="mt-4" onClick={() => {setSearch('');setFilter('all');}}>필터 초기화</Button></Empty> :
+                <><div className="mb-5 flex items-center gap-3"><span className="h-px flex-1 bg-line" /><span className="text-[10px] tracking-[.2em] text-muted">{space.capacity === 1 ? '창 가' : '공 간 배 치'}</span><span className="h-px flex-1 bg-line" /></div>
+                {space.capacity === 1 && filter === 'all' && !search ? <div className="grid grid-cols-[1fr_16px_1fr] gap-x-1 sm:grid-cols-[1fr_32px_1fr]"><div className="grid grid-cols-4 gap-x-1.5 gap-y-3 sm:gap-x-2">{filtered.slice(0, filtered.length/2).map(renderSeat)}</div><div className="flex items-center justify-center"><span className="text-[9px] tracking-[.4em] text-muted" style={{ writingMode: 'vertical-rl' }}>이 동 통 로</span></div><div className="grid grid-cols-4 gap-x-1.5 gap-y-3 sm:gap-x-2">{filtered.slice(filtered.length/2).map(renderSeat)}</div></div> : <div className={`grid gap-3 ${space.capacity > 1 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-4 sm:grid-cols-8'}`}>{filtered.map(renderSeat)}</div>}
+                <div className="mt-6 flex items-center justify-between"><span className="rounded border border-dashed border-line px-3 py-1.5 text-[10px] text-muted">안내 데스크</span><span className="flex items-center gap-1.5 text-[10px] text-muted">출입구<ArrowRight className="h-3 w-3" aria-hidden="true" /></span></div></>}
+              </div>
+              <div className="flex gap-2 rounded-b-xl border-t border-line bg-[#fafcfb] px-5 py-3 text-[11px] leading-relaxed text-muted"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /><p>{space.id === 'cafe' ? '테이블당 최대 4명. 최초 등록자가 인원을 입력하고 팀원은 30분 이내에 각자 현장 인증해 주세요.' : space.id === 'lounge' ? '구역 단위로 관리하며, 정원은 시연용 예시 데이터입니다.' : '표시된 상태는 인증 기록 기준이며 실제 현장 상황과 다를 수 있습니다.'}</p></div>
+            </section>
+            <aside className="space-y-4">{renderMySeat()}<section className="rounded-xl border border-line bg-white p-5 shadow-soft"><div className="mb-4 flex justify-between"><h2 className="text-xs font-bold">내 이용 규칙 현황</h2><button type="button" onClick={() => { go('history'); setHistoryTab('warnings'); }} className="text-[11px] text-muted hover:text-brand">자세히<ChevronRight className="inline h-3 w-3" aria-hidden="true" /></button></div><div className="flex justify-between text-xs"><span className="text-muted">만료 후 연장 누적</span><span className="font-semibold">{number(stats.late)} / 5회</span></div><div className="my-3 flex gap-1.5">{Array.from({length: 5}, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < stats.late ? 'bg-[#ba8c34]' : 'bg-[#edf0ed]'}`} />)}</div><p className="text-[10px] text-muted">5회 누적 시 경고 1회로 전환됩니다.</p><div className="mt-4 flex justify-between border-t border-line pt-4 text-xs"><span className="text-muted">확정 경고</span><span className="font-semibold">{number(finalWarnings)} / 5회</span></div></section></aside>
+          </div>
+          <section className="mt-5 grid gap-4 md:grid-cols-2">
+            <div className="flex gap-3 rounded-xl border border-line bg-white p-4"><span className="h-fit rounded-lg bg-[#fff6e8] p-2 text-[#88530e]"><AlertCircle className="h-4 w-4" aria-hidden="true" /></span><div><h2 className="text-xs font-bold">주황색은 경고가 아니에요.</h2><p className="mt-1.5 text-[11px] leading-relaxed text-muted">이용 시간이 만료되어 확인이 필요한 상태입니다.<br />기존 이용자는 현장 코드로 연장하거나 퇴실할 수 있어요.</p></div></div>
+            <div className="flex gap-3 rounded-xl border border-line bg-white p-4"><span className="h-fit rounded-lg bg-[#eef6f1] p-2 text-brand"><Lock className="h-4 w-4" aria-hidden="true" /></span><div className="flex-1"><h2 className="text-xs font-bold">온라인 사전 예약은 제공하지 않아요.</h2><p className="mt-1.5 text-[11px] leading-relaxed text-muted">목록 조회는 자리를 확보하지 않습니다.<br />현장 인증 후 이용 등록을 완료해 주세요.</p></div><button type="button" aria-label="이용 안내 보기" onClick={() => go('guide')} className="self-center rounded-lg p-2 text-muted hover:bg-paper"><ArrowRight className="h-4 w-4" aria-hidden="true" /></button></div>
+          </section>
+        </>;
+      }
+
+      function renderHistory() {
+        const history = db.history.filter(h => h.uid === userId), warnings = db.warnings.filter(w => w.uid === userId);
+        const names = { final: '확정 경고', temporary: '임시 경고', appealed: '이의제기 검토 중', cancelled: '취소됨' };
+        return <>
+          <div className="mb-5 grid gap-4 sm:grid-cols-3">{[
+            ['확정 경고', `${number(finalWarnings)} / 5회`, finalWarnings >= 5 ? '해당 학기 이용 제한' : '이용 가능 상태'],
+            ['만료 후 연장', `${number(stats.late)} / 5회`, '5회 누적 시 경고 1회'],
+            ['임시 경고', `${number(warnings.filter(w => ['temporary','appealed'].includes(w.state)).length)}건`, '확정 경고에 포함되지 않음']
+          ].map(([label,value,sub]) => <section key={label} className="rounded-xl border border-line bg-white p-5"><h2 className="text-xs text-muted">{label}</h2><p className="my-2 text-2xl font-semibold tabular-nums">{value}</p><p className="text-xs text-muted">{sub}</p></section>)}</div>
+          <section className="overflow-hidden rounded-xl border border-line bg-white"><div className="flex gap-5 border-b border-line px-5" aria-label="이용 내역 종류">{[['history','좌석 이용 기록'],['warnings','경고 및 이의제기']].map(([key,label]) => <button type="button" key={key} aria-pressed={historyTab === key} onClick={() => setHistoryTab(key)} className={`border-b-2 py-4 text-sm font-semibold ${historyTab === key ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'}`}>{label}</button>)}</div>
+          {historyTab === 'warnings' ? <div className="divide-y divide-line">{!warnings.length && <Empty title="등록된 경고가 없습니다." text="이용 규칙을 지켜주셔서 감사합니다." />}{warnings.map(w => <div key={w.id} className="flex flex-wrap items-center justify-between gap-4 p-5"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-md px-2 py-1 text-[10px] font-semibold ${w.state === 'final' ? 'bg-rose-50 text-rose-700' : w.state === 'cancelled' ? 'bg-paper text-muted' : 'bg-orange-50 text-orange-800'}`}>{names[w.state]}</span><h3 className="font-semibold">{w.reason}</h3></div><p className="mt-2 text-xs text-muted">{fullDate(w.at)}{w.unit && ` · ${w.unit}`}{['temporary','appealed'].includes(w.state) && ` · 이의제기 기한 ${fullDate(w.at + POLICY.appeal)}`}</p>{w.appeal && <p className="mt-2 break-words text-xs text-muted">제출 사유: {w.appeal}</p>}</div>{canAppeal(w, now) && <Button kind="secondary" onClick={() => { setAppealText(''); setFormError(''); setModal({ type: 'appeal', warningId: w.id }); }}>이의제기</Button>}</div>)}</div> :
+          <div>{myUnit && <div className="m-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-emerald-50 p-4"><div><h3 className="font-semibold text-brand">{myUnit.id} · 현재 이용 중</h3><p className="mt-1 text-xs text-muted">{fullDate(mySession.start)} 시작</p></div><Button kind="secondary" onClick={() => openAuth('manage', myUnit.id)}>현장 인증 후 이용 관리</Button></div>}{!history.length ? <Empty /> : <div className="divide-y divide-line">{history.map(h => <div key={h.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div className="flex gap-3"><span className="h-fit rounded-lg bg-paper p-2.5 text-brand"><Grid className="h-4 w-4" aria-hidden="true" /></span><div><h3 className="font-semibold">{spaces.find(s => s.id === h.space)?.name} · {h.unit}</h3><p className="mt-1 text-xs text-muted">{fullDate(h.start)} ~ {fullDate(h.end)}</p></div></div><span className="rounded-md bg-paper px-2 py-1 text-xs text-muted">{h.action}</span></div>)}</div>}</div>}</section>
+        </>;
+      }
+
+      function renderNotifications() {
+        const reports = db.reports.filter(r => r.reporter === userId);
+        const names = { waiting:'기존 이용자 응답 대기', photo:'사진 제출 필요', held:'검증 보류', released:'확인 완료', resolved:'응답으로 종료', closed:'기한 종료' };
+        return <div className="grid items-start gap-5 xl:grid-cols-[1.3fr_1fr]"><section className="overflow-hidden rounded-xl border border-line bg-white"><div className="flex items-center justify-between border-b border-line p-5"><h2 className="font-bold">시스템 알림 <span className="ml-1 text-brand">{number(unread)}</span></h2><button type="button" className="text-xs text-muted hover:text-brand" onClick={() => { update(data => data.messages.filter(m => m.uid === userId).forEach(m => {m.read = true;})); notify('모든 알림을 읽음 처리했습니다.'); }}>모두 읽음</button></div>{!myMessages.length ? <Empty title="아직 도착한 알림이 없습니다." text="좌석 이용과 관련된 소식을 이곳에서 확인하세요." /> : <div className="divide-y divide-line">{myMessages.map(m => <button type="button" key={m.id} onClick={() => update(data => { data.messages.find(item => item.id === m.id).read = true; })} className={`flex w-full gap-3 p-5 text-left hover:bg-paper ${!m.read ? 'bg-[#fbfdfb]' : ''}`}><span className="h-fit rounded-lg bg-paper p-2 text-brand"><Bell className="h-4 w-4" aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="flex items-start gap-2 font-semibold">{m.title}{!m.read && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" aria-label="읽지 않음" />}</span><span className="mt-2 block text-xs leading-relaxed text-muted">{m.text}</span><span className="mt-2 block text-[10px] text-muted">{fullDate(m.at)}</span></span></button>)}</div>}</section>
+        <section className="overflow-hidden rounded-xl border border-line bg-white"><div className="border-b border-line p-5"><h2 className="font-bold">내 확인 요청 처리 현황</h2><p className="mt-1 text-xs text-muted">오늘 요청 {number(todayReports)} / 2회 · 요청자 정보 비공개</p></div>{!reports.length ? <Empty title="접수한 확인 요청이 없습니다." text="확인 필요 좌석의 현장 코드를 인증한 뒤 요청할 수 있습니다." /> : <div className="divide-y divide-line">{reports.map(r => <div key={r.id} className="p-5"><div className="flex items-center justify-between gap-2"><h3 className="font-bold">{r.unit}</h3><span className="rounded-md bg-paper px-2 py-1 text-[10px] text-muted">{names[r.state]}</span></div><p className="mt-2 text-xs text-muted">접수 {fullDate(r.at)}</p>{r.state === 'waiting' && <p className="mt-3 rounded-lg bg-orange-50 p-3 text-xs leading-relaxed text-orange-800">응답 마감 {time(r.deadline)}<br />확인 절차 중에는 새로 이용 등록할 수 없습니다.</p>}{['photo','held'].includes(r.state) && <><p className="my-3 text-xs leading-relaxed text-muted">제출 마감 {time(r.photoDeadline)} · QR과 좌석 상태가 보이는 사진을 선택해 주세요. 실제 AI 판별이 아닌 결과 선택 방식의 시연입니다.</p><Button kind="secondary" className="w-full" onClick={() => { setPhoto(null); setPhotoResult('confirmed'); setFormError(''); setModal({type:'photo',reportId:r.id}); }}><Upload className="h-4 w-4" aria-hidden="true" />{r.state === 'held' ? '사진 다시 제출' : '사진 제출'}</Button></>}</div>)}</div>}</section></div>;
+      }
+
+      function renderGuide() {
+        const steps = [
+          ['01','목록에서 빈자리 확인','좌석 목록은 조회 전용입니다. 눌러도 등록되거나 자리가 확보되지 않습니다.'],
+          ['02','현장에서 코드 인증','별도의 QR · 코드 인증을 열고, 부착된 QR을 스캔하거나 코드를 직접 입력하세요.'],
+          ['03','인증 후 이용 등록','인증된 자리의 상태를 확인하고 이용 등록을 완료하면 기본 2시간을 이용할 수 있습니다.'],
+          ['04','재인증 후 연장·퇴실','이용 중인 자리의 코드를 다시 인증하세요. 연장은 하루 최대 10회까지 가능합니다.']
+        ];
+        return <div className="space-y-5"><section className="rounded-xl border border-line bg-white p-6"><h2 className="mb-6 text-lg font-bold">처음 이용하시나요?</h2><div className="grid gap-6 md:grid-cols-4">{steps.map(([n,title,text]) => <div key={n}><span className="font-mono text-xs text-brand">{n}</span><h3 className="mb-2 mt-3 font-bold">{title}</h3><p className="text-sm leading-relaxed text-muted">{text}</p></div>)}</div></section>
+        <div className="grid gap-5 md:grid-cols-2">{[
+          ['함께 쓰는 학카 테이블','최초 등록자가 총 이용 인원을 입력합니다. 나머지 팀원은 30분 이내에 각자 현장 인증해야 합니다. 전원이 인증하면 테이블 이용 2시간이 시작되며, 인증 기한이 지나면 인증된 인원만 이용합니다. 한 명이 연장하면 테이블 전체가 연장되지만 퇴실은 각자 인증해야 합니다. 이용 중인 다른 팀과 합석할 수 없습니다.'],
+          ['만료 상태와 경고는 달라요','시간이 만료되면 주황색 확인 필요 상태가 됩니다. 바로 빈자리로 변경되지 않으며 10분 간격으로 알림을 표시합니다. 만료 후 연장하면 별도 횟수가 누적되고, 5회마다 경고 1회로 전환됩니다. 만료 전 연장은 기존 종료 예정 시각에, 만료 후 연장은 현재 시각에 2시간을 더합니다.'],
+          ['확인 요청과 사진 확인','확인 필요 좌석의 현장 코드를 인증한 뒤 하루 최대 2회 요청할 수 있습니다. 기존 이용자에게 10분의 응답 시간을 주고, 미응답 시 5분 이내 사진 제출을 요청합니다. 사진 확인이 불확실하거나 실패하면 해제와 경고를 보류하며 기한 경과 시 요청만 종료합니다.'],
+          ['임시 경고와 이의제기','사진 확인 후 만료된 이용 기록이 종료되면 임시 경고가 생성됩니다. 통지 후 7일 이내 이의제기할 수 있고, 검토 중인 경고는 확정 경고와 구분합니다. 이의제기가 없거나 받아들여지지 않으면 확정되며, 확정 경고 5회는 해당 학기 이용 제한 기준입니다.']
+        ].map(([title,text]) => <section key={title} className="rounded-xl border border-line bg-white p-6"><h2 className="mb-3 font-bold">{title}</h2><p className="text-sm leading-relaxed text-muted">{text}</p></section>)}</div>
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-6"><h2 className="mb-3 font-bold text-amber-900">시연 가정 · 운영 전 확정 필요</h2><ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted"><li>부착 코드 입력은 QR 스캔과 같은 이용 흐름으로 처리합니다. 실제 현장 위치를 검증하지는 않습니다.</li><li>신고 없는 만료 좌석은 날짜 변경 후 정리하며 경고는 부여하지 않습니다.</li><li>학카의 만료 기록을 사진 확인 후 종료할 때 해당 대상자에게 임시 경고를 생성합니다. 팀원 책임 범위는 운영 전 합의가 필요합니다.</li><li>기본 2시간과 연장 10회는 최대 22시간을 허용합니다. 실제 공간 운영 시간은 별도로 확정해야 합니다.</li><li>학기 기준, 경고 초기화, 허위 신고 처리, 구역별 정원, 사진 보관 정책과 검토 담당자는 추가 합의가 필요합니다.</li></ul></section>
+        <section className="rounded-xl border border-[#c9dfd4] bg-[#eff7f2] p-6"><h2 className="mb-2 font-bold text-brand">현재는 시연용 프로토타입입니다.</h2><p className="text-sm leading-relaxed text-muted">가상 계정과 공간 데이터로 동작하며 학교 인증, 위치 인증, 서버 알림과 실제 AI 사진 판별은 연결되어 있지 않습니다. 기록은 현재 브라우저에만 저장됩니다. 앱을 닫은 동안 알림을 발송하지 않으며 다시 열면 저장된 시각으로 상태를 확인합니다. 사진 원본은 서버로 전송하거나 영구 저장하지 않습니다. 실제 서비스에서는 서버가 인증 토큰·권한·중복 이용·좌석 상태를 재검증해야 합니다.</p></section></div>;
+      }
+
+      function renderAdmin() {
+        const appeals = db.warnings.filter(w => w.state === 'appealed');
+        return <section className="overflow-hidden rounded-xl border border-line bg-white"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-5"><div><h2 className="font-bold">운영 관리 시연</h2><p className="mt-1 text-xs text-muted">실제 관리자 권한과 연결되지 않은 시연용 화면입니다.</p></div><Button kind="secondary" onClick={downloadAudit}><Download className="h-4 w-4" aria-hidden="true" />운영 기록 내려받기</Button></div>
+        <div className="flex flex-wrap gap-5 border-b border-line px-5">{[['units','좌석 운영'],['appeals','이의제기 검토'],['audit','운영 기록']].map(([key,label]) => <button type="button" key={key} aria-pressed={adminTab === key} onClick={() => setAdminTab(key)} className={`border-b-2 py-4 text-sm font-semibold ${adminTab === key ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'}`}>{label}</button>)}</div>
+        {adminTab === 'units' ? <div className="p-5"><p className="mb-5 rounded-lg bg-paper p-3 text-xs leading-relaxed text-muted">운영 관리에서도 학생 이용을 대신 등록할 수 없습니다. 이용 기록이 없는 자리의 운영 중지·재개만 시연할 수 있습니다.</p><div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{db.units.map(unit => <div key={unit.id} className="flex items-center justify-between gap-3 rounded-lg border border-line p-3"><div><h3 className="font-mono text-xs font-semibold">{unit.id}</h3><div className="mt-1"><Status value={getStatus(unit, now)} small /></div></div><button type="button" disabled={!!unit.sessions.length || !!heldCount(unit, now) || activeReport(unit.id)} onClick={() => { update(data => { const target = data.units.find(u => u.id === unit.id); target.disabled = !target.disabled; audit(data, `${unit.id} · ${target.disabled ? '운영 중지' : '운영 재개'}`, now); }); notify('운영 상태를 변경했습니다.'); }} className="rounded-md border border-line px-2 py-1.5 text-[11px] font-medium hover:bg-paper">{unit.disabled ? '운영 재개' : '운영 중지'}</button></div>)}</div></div> :
+        adminTab === 'appeals' ? <div className="divide-y divide-line">{!appeals.length && <Empty title="검토할 이의제기가 없습니다." text="학생이 이의제기를 제출하면 이곳에 표시됩니다." />}{appeals.map(w => <div key={w.id} className="p-5"><h3 className="font-semibold">{students.find(u => u.id === w.uid)?.name} · {w.unit || '이용 기록'}</h3><p className="mt-2 break-words text-sm text-muted">{w.appeal}</p><div className="mt-4 flex gap-2"><Button kind="secondary" onClick={() => reviewWarning(w.id, true)}>이의제기 수용</Button><Button kind="danger" onClick={() => reviewWarning(w.id, false)}>경고 확정</Button></div></div>)}</div> :
+        <div className="divide-y divide-line">{!db.audit.length && <Empty />}{db.audit.map(a => <div key={a.id} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:gap-5"><span className="shrink-0 text-xs tabular-nums text-muted">{fullDate(a.at)}</span><p className="text-sm">{a.text}</p></div>)}</div>}</section>;
+      }
+
+      function renderUnitSummary(unit) {
+        const s = spaces.find(s => s.id === unit.space), status = getStatus(unit, now);
+        return <><div className="mb-5 flex items-center gap-4 rounded-xl border border-line bg-paper p-4"><span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white font-mono text-base font-semibold text-brand">{unit.id}</span><div className="min-w-0"><h3 className="font-bold">{s.name}</h3><p className="mb-2 mt-1 text-xs text-muted">{s.location} · {s.unit} 단위</p><Status value={status} /></div></div><dl className="mb-5 grid grid-cols-3 gap-2 text-center">{[['정원',`${number(unit.capacity)}명`],['이용 중',`${number(unit.sessions.length)}명`],['이용 가능',`${number(availableCount(unit, now))}명`]].map(([label,value]) => <div key={label} className="rounded-lg border border-line py-3"><dt className="text-[11px] text-muted">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{value}</dd></div>)}</dl>
+        {unit.capacity > 1 && <div className="mb-5 rounded-lg border border-line p-3"><h3 className="mb-3 text-xs font-semibold">인원별 이용 상태</h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{Array.from({length:unit.capacity}, (_,i) => {
+          const session = unit.sessions[i], held = !session && i < unit.sessions.length + heldCount(unit, now);
+          const text = session ? session.uid === userId ? '나 · 이용 중' : session.end <= now ? '확인 필요' : '이용 중' : held ? '인증 대기' : unit.space === 'cafe' && unit.sessions.length ? '합석 불가' : '이용 가능';
+          return <div key={i} className={`rounded-md border p-2 text-center text-[10px] ${session ? session.end <= now ? 'border-orange-200 bg-orange-50 text-orange-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-line text-muted'}`}><p>{text}</p><p className="mt-1 tabular-nums">{session ? `~ ${time(session.end)}` : '—'}</p></div>;
+        })}</div></div>}</>;
+      }
+
+      function renderModal() {
+        if (!modal) return null;
+        if (modal.type === 'authenticate') return <Modal key="authenticate" title="현장 QR · 코드 인증" description="자리에 도착하셨나요? 부착된 QR을 스캔하거나 현장에서 확인한 코드를 직접 입력해 주세요." onClose={closeModal}>
+          {modal.expectedUnitId && <p className="mb-4 rounded-lg bg-emerald-50 p-3 text-xs leading-relaxed text-brand">연장·퇴실은 현재 이용 중인 자리의 코드를 다시 인증해야 합니다.</p>}
+          <QrScanner onResult={verifyCode} />
+          <div className="my-5 flex items-center gap-3"><span className="h-px flex-1 bg-line" /><span className="text-[11px] text-muted">또는 부착 코드 직접 입력</span><span className="h-px flex-1 bg-line" /></div>
+          <form onSubmit={e => { e.preventDefault(); verifyCode(code, 'manual'); }} noValidate>
+            <label htmlFor="seat-code" className="mb-2 block text-xs font-semibold">현장 부착 코드</label>
+            <input id="seat-code" name="seatCode" data-autofocus autoComplete="off" autoCapitalize="characters" spellCheck="false" value={code} onChange={e => { setCode(e.target.value); setFormError(''); }} aria-invalid={!!formError} aria-describedby={formError ? 'code-error' : 'code-help'} placeholder="부착된 코드를 입력하세요" className="w-full rounded-lg border border-line px-3 py-3 font-mono text-base uppercase placeholder:font-sans placeholder:text-sm placeholder:normal-case" />
+            <p id="code-help" className="mt-2 text-xs leading-relaxed text-muted">영문, 하이픈, 두 자리 숫자를 모두 입력해 주세요.</p>
+            {formError && <p id="code-error" role="alert" className="mt-2 text-xs leading-relaxed text-rose-700">{formError}</p>}
+            <button type="submit" className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-3 font-semibold text-white hover:bg-[#066952] active:scale-[.98]">코드 확인<ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
+          </form>
+          <p className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-muted"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />시연에서는 코드의 유효성만 확인합니다. 실제 현장 위치나 코드 소유를 검증하지 않습니다.</p>
+        </Modal>;
+        if (modal.type === 'details' && selectedUnit) return <Modal key="details" title="좌석 상세 정보" description="조회 전용 화면입니다. 좌석을 선택하는 것만으로 이용 등록되거나 자리가 확보되지 않습니다." onClose={closeModal}>
+          {renderUnitSummary(selectedUnit)}
+          <div className="mb-5 flex gap-2 rounded-xl border border-[#c9dfd4] bg-[#eff7f2] p-4"><Eye className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" /><p className="text-xs leading-relaxed text-muted"><strong className="block text-brand">이 화면에서는 등록할 수 없어요.</strong><span className="mt-1 block">자리에 도착한 뒤 상단의 ‘QR · 코드 인증’에서 QR을 스캔하거나 부착 코드를 직접 입력해 주세요.</span></p></div>
+          <Button kind="secondary" className="w-full" onClick={closeModal}>확인하고 닫기</Button>
+        </Modal>;
+        if (modal.type === 'actions' && selectedUnit) {
+          const mine = selectedUnit.sessions.some(s => s.uid === userId), status = getStatus(selectedUnit, now);
+          const joining = selectedUnit.space === 'cafe' && heldCount(selectedUnit, now) > 0;
+          const canRegister = !mine && !myUnit && finalWarnings < 5 && !activeReport(selectedUnit.id) && !selectedUnit.disabled && status !== 'expired' && (joining || availableCount(selectedUnit, now) > 0);
+          let unavailable = '';
+          if (!mine && myUnit) unavailable = `현재 ${myUnit.id}을 이용 중입니다. 먼저 해당 자리에서 퇴실해 주세요.`;
+          else if (finalWarnings >= 5 && !mine) unavailable = '확정 경고 5회로 해당 학기 이용이 제한됩니다.';
+          else if (selectedUnit.disabled) unavailable = '운영 중지된 자리입니다. 이용 중이라면 퇴실만 진행해 주세요.';
+          else if (activeReport(selectedUnit.id)) unavailable = '좌석 확인 절차가 진행 중입니다. 새로 등록할 수 없습니다.';
+          else if (!mine && status === 'expired') unavailable = '이용 시간이 만료된 기록이 있어 확인이 필요합니다. 빈자리로 간주하지 않습니다.';
+          else if (!mine && !canRegister) unavailable = '현재 이용 가능한 자리가 없거나 다른 팀이 이용 중인 테이블입니다.';
+          return <Modal key="actions" title="인증한 자리 이용하기" onClose={closeModal}>
+            <div className="mb-4 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2.5 text-xs font-semibold text-brand"><CheckCircle className="h-4 w-4" aria-hidden="true" />{auth?.method === 'scan' ? 'QR 스캔' : '부착 코드 입력'} 완료 · {selectedUnit.id}</div>
+            {renderUnitSummary(selectedUnit)}
+            {unavailable && <p className="mb-4 rounded-lg bg-orange-50 p-3 text-xs leading-relaxed text-orange-900">{unavailable}</p>}
+            {canRegister && <>{selectedUnit.space === 'cafe' && !joining && <div className="mb-4"><label htmlFor="group-size" className="mb-2 block text-xs font-semibold">총 이용 인원</label><select id="group-size" value={groupSize} onChange={e => setGroupSize(Number(e.target.value))} className="w-full rounded-lg border border-line bg-white px-3 py-2.5">{Array.from({length:Math.min(4,availableCount(selectedUnit,now))}, (_,i) => <option key={i+1} value={i+1}>{number(i+1)}명</option>)}</select><p className="mt-2 text-xs leading-relaxed text-muted">팀원은 최초 등록 후 30분 안에 각자 현장 인증해야 합니다.</p></div>}{joining && <p className="mb-4 text-xs leading-relaxed text-muted">팀원이 확보한 인원에 합류합니다. 본인 인증으로 한 명분이 등록됩니다.</p>}<Button className="w-full" onClick={enroll}><Check className="h-4 w-4" aria-hidden="true" />{joining ? '팀원으로 이용 등록' : '이 자리 이용 등록'}</Button><p className="mt-3 text-center text-xs text-muted">등록을 완료해야 이용 시간이 시작됩니다.</p></>}
+            {mine && <div className={`grid gap-2 ${modal.intent === 'checkout' ? 'grid-cols-1' : 'grid-cols-2'}`}>{modal.intent !== 'checkout' && <Button onClick={extend} disabled={todayExtensions >= 10 || selectedUnit.disabled || !!heldCount(selectedUnit,now)}><Plus className="h-4 w-4" aria-hidden="true" />2시간 연장</Button>}<Button kind="secondary" onClick={checkout}>퇴실 완료하기</Button>{todayExtensions >= 10 && <p className="col-span-full text-xs text-rose-700">오늘의 연장 한도 10회에 도달했습니다.</p>}</div>}
+            {!mine && status === 'expired' && !activeReport(selectedUnit.id) && <Button kind="secondary" className="mt-3 w-full" disabled={todayReports >= 2} onClick={reportSeat}><AlertCircle className="h-4 w-4" aria-hidden="true" />현장 빈자리 확인 요청</Button>}
+            {formError && <p role="alert" className="mt-3 text-xs leading-relaxed text-rose-700">{formError}</p>}
+            <p className="mt-5 border-t border-line pt-3 text-[11px] leading-relaxed text-muted">인증은 이 창에서 한 번만 사용되며, 창을 닫거나 계정을 변경하면 해제됩니다. 5분이 지나면 다시 인증해야 합니다.</p>
+          </Modal>;
+        }
+        if (modal.type === 'appeal') return <Modal key="appeal" title="임시 경고 이의제기" description="사실 확인에 필요한 상황을 구체적으로 작성해 주세요." onClose={closeModal} busy={busy}><form onSubmit={e => {e.preventDefault();sendAppeal();}}><label htmlFor="appeal-text" className="mb-2 block text-xs font-semibold">이의제기 사유</label><textarea id="appeal-text" name="appealReason" data-autofocus rows="5" value={appealText} onChange={e => setAppealText(e.target.value)} aria-invalid={!!formError} aria-describedby={formError ? 'appeal-error' : undefined} className="w-full resize-y rounded-lg border border-line p-3 text-sm" />{formError && <p id="appeal-error" role="alert" className="mt-2 text-xs text-rose-700">{formError}</p>}<button type="submit" disabled={busy} className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-3 font-semibold text-white hover:bg-[#066952]">{busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{busy ? '보내는 중…' : '이의제기 제출'}</button></form></Modal>;
+        if (modal.type === 'photo') return <Modal key="photo" title="좌석 사진 확인 시연" description="실제 AI 판별은 하지 않으며, 아래에서 선택한 시연 결과를 적용합니다. 사진 원본은 저장하거나 전송하지 않습니다." onClose={closeModal} busy={busy}><label htmlFor="photo-input" className="mb-2 block text-xs font-semibold">좌석 사진</label><input id="photo-input" name="seatPhoto" data-autofocus type="file" accept="image/*" aria-invalid={!!formError} aria-describedby={formError ? 'photo-error' : undefined} className="w-full rounded-lg border border-line p-3 text-xs" onChange={e => {
+          const file = e.target.files?.[0]; setFormError(''); setPhoto(null);
+          if (!file) return;
+          if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) { setFormError('10MB 이하의 이미지 파일을 선택해 주세요.'); e.target.value = ''; return; }
+          setPhoto(file);
+        }} />{formError && <p id="photo-error" role="alert" className="mt-2 text-xs text-rose-700">{formError}</p>}<label htmlFor="photo-result" className="mb-2 mt-5 block text-xs font-semibold">시연용 검증 결과</label><select id="photo-result" value={photoResult} onChange={e => setPhotoResult(e.target.value)} className="w-full rounded-lg border border-line bg-white p-3"><option value="confirmed">빈자리 확인 · 만료 기록 종료</option><option value="uncertain">불확실 · 해제 보류</option><option value="failed">확인 실패 · 해제 보류</option></select><Button disabled={busy} className="mt-5 w-full" onClick={verifyPhoto}>{busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{busy ? '확인하는 중…' : '선택한 결과로 시연'}</Button></Modal>;
+        if (modal.type === 'demo') return <Modal key="demo" title="시연 설정" description="가상 계정과 시간으로 이용 흐름을 확인할 수 있습니다." onClose={closeModal}><label htmlFor="demo-user" className="mb-2 block text-xs font-semibold">가상 학생 계정</label><select id="demo-user" data-autofocus value={userId} onChange={e => { setUserId(e.target.value); setAuth(null); notify('가상 학생 계정을 변경했습니다.'); }} className="w-full rounded-lg border border-line bg-white px-3 py-3">{students.map(u => <option key={u.id} value={u.id}>{u.name} · {maskNumber(u.number)}</option>)}</select><h3 className="mb-2 mt-5 text-xs font-semibold">시연 시간 이동</h3><div className="grid grid-cols-3 gap-2">{[10,30,120].map(m => <Button key={m} kind="secondary" className="px-2" onClick={() => advance(m)}>+{number(m)}분</Button>)}</div><div className="mt-2 grid grid-cols-2 gap-2"><Button kind="secondary" onClick={() => advance(1440)}>+1일</Button><Button kind="secondary" onClick={() => advance(7*1440)}>+7일</Button></div><div className="mt-5 rounded-lg bg-paper p-4 text-xs leading-relaxed text-muted"><p className="font-semibold text-ink">현장 코드 시연 방법</p><p className="mt-2">가상 계정을 선택하고 ‘QR · 코드 인증’에서 좌석 번호 형식의 부착 코드를 직접 입력하세요. 목록에서 번호를 눌러도 등록되거나 인증 입력란에 자동 입력되지 않습니다.</p><p className="mt-2">시연 QR은 부착 코드 문자열 또는 주소의 seat 매개변수로 읽습니다. 실제 서비스에서는 서버가 서명된 코드를 검증해야 합니다.</p></div><Button kind="danger" className="mt-5 w-full" onClick={() => setModal({type:'reset'})}>시연 데이터 초기화</Button></Modal>;
+        if (modal.type === 'reset') return <Modal key="reset" title="시연 데이터를 초기화할까요?" description="이 브라우저의 이용 기록, 알림, 경고 변경 사항이 삭제됩니다. 되돌릴 수 없습니다." onClose={closeModal}><div className="grid grid-cols-2 gap-2"><Button kind="secondary" onClick={closeModal}>취소</Button><Button kind="danger" onClick={() => { setDb(createData()); setOffset(0); setNow(Date.now()); setUserId('u1'); setAuth(null); setModal(null); notify('시연 데이터를 초기화했습니다.'); }}>초기화</Button></div></Modal>;
+        return null;
+      }
+
+      return <>
+        <a href="#main" className="sr-only z-[80] rounded-lg bg-white p-3 text-brand focus:not-sr-only focus:fixed focus:left-4 focus:top-4">본문으로 바로가기</a>
+        <aside className={`fixed inset-y-0 left-0 z-30 hidden border-r border-line bg-white lg:block ${collapsed ? 'w-[84px]' : 'w-[224px]'}`}><SideContent /></aside>
+        <div className={collapsed ? 'lg:pl-[84px]' : 'lg:pl-[224px]'}>
+          <header className="border-b border-line bg-white px-4 py-4 sm:px-7 lg:px-8">
+            <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3"><button type="button" aria-label="메뉴 열기" aria-expanded={drawer} onClick={() => setDrawer(true)} className="rounded-lg p-2 text-muted hover:bg-paper lg:hidden"><Menu className="h-5 w-5" aria-hidden="true" /></button><span className="hidden items-center gap-2 text-xs text-muted sm:flex"><Home className="h-3.5 w-3.5" aria-hidden="true" /><ChevronRight className="h-3 w-3" aria-hidden="true" />{pageTitles[page][0]}</span><span className="font-extrabold sm:hidden">한동자리<span className="text-brand">.</span></span></div>
+              <div className="flex shrink-0 items-center gap-3 sm:gap-5"><span className="hidden items-center gap-1.5 text-[11px] text-muted md:flex"><Calendar className="h-3.5 w-3.5" aria-hidden="true" />{date(now)}</span><button type="button" aria-label={`알림 ${number(unread)}건 보기`} onClick={() => go('notifications')} className="relative rounded-lg p-2 text-muted hover:bg-paper"><Bell className="h-[18px] w-[18px]" aria-hidden="true" />{unread > 0 && <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-brand" />}</button><button type="button" onClick={() => setModal({type:'demo'})} aria-label={`${user.name} 가상 계정 설정`} className="flex items-center gap-2 rounded-lg p-1 hover:bg-paper"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#eaf1ec] text-[11px] font-bold text-brand">{user.initials}</span><span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{user.name}<span className="ml-1 text-[10px] font-normal text-muted">학생</span></span><span className="mt-0.5 block text-[10px] text-muted">{maskNumber(user.number)}</span></span></button></div>
+            </div>
+          </header>
+          <main id="main" tabIndex="-1" className="mx-auto max-w-[1504px] px-4 py-7 focus:outline-none sm:px-7 lg:px-8 lg:py-8">
+            {storageError && <p role="alert" className="mb-5 rounded-lg border border-orange-200 bg-orange-50 p-3 text-xs leading-relaxed text-orange-900">브라우저 저장 공간을 사용할 수 없습니다. 현재 화면은 이용할 수 있지만 새로고침하면 변경 사항이 사라질 수 있습니다.</p>}
+            <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><div><h1 className="text-2xl font-bold tracking-tight">{pageTitles[page][0]}</h1><p className="mt-2 text-sm leading-relaxed text-muted">{pageTitles[page][1]}</p></div>{page !== 'admin' && <Button className="shrink-0 self-start sm:self-auto" onClick={() => openAuth()}><Grid className="h-4 w-4" aria-hidden="true" />현장 QR · 코드 인증</Button>}</div>
+            {page === 'spaces' ? renderSpaces() : page === 'history' ? renderHistory() : page === 'notifications' ? renderNotifications() : page === 'guide' ? renderGuide() : renderAdmin()}
+            <footer className="mt-8 flex flex-wrap justify-between gap-2 border-t border-line pt-5 text-[10px] leading-relaxed text-muted"><span>한동자리 · 더 나은 학습의 시작</span><span>시연용 현황 · 현재 브라우저에 저장 · 실제 학교 시스템 미연결</span></footer>
+          </main>
+        </div>
+        {drawer && <Modal key="drawer" title="한동자리 메뉴" onClose={() => setDrawer(false)}><SideContent mobile /></Modal>}
+        {renderModal()}
+        <div aria-live="polite" aria-atomic="true" className="pointer-events-none fixed bottom-5 left-0 right-0 z-[70] flex justify-center px-4">{toast && <div className="flex max-w-lg items-start gap-2 rounded-xl border border-[#b9d5c6] bg-white px-4 py-3 text-sm text-ink shadow-lg"><CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" /><p>{toast}</p></div>}</div>
+      </>;
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
