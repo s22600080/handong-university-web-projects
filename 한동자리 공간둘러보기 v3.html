@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>한동자리 · 공간 둘러보기</title>
+<style>
+:root{--g:#0f4a38;--g2:#1c6b52;--bg:#f3f6f3;--ln:#e0e7e2;--tx:#1b2a23;--mu:#55645c}
+*{box-sizing:border-box}body{margin:0;font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 20px;background:#fff;border-bottom:1px solid var(--ln)}
+.logo b{font-size:20px;display:block}.logo small{color:var(--mu);font-size:11px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{padding:8px 14px;border-radius:10px;background:#fff;border:1px solid var(--ln);font-size:13px;font-weight:600}
+.btn.p{background:var(--g);color:#fff;border-color:var(--g)}.btn.d{color:#b3261e}
+.sw{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+main{display:grid;grid-template-columns:250px minmax(0,1fr) 280px;gap:16px;padding:16px 20px;max-width:1500px;margin:auto}
+.card{background:#fff;border:1px solid var(--ln);border-radius:16px;padding:14px}
+.side h3{margin:2px 4px 10px;font-size:15px}
+.sp{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px;border-radius:12px;margin-bottom:6px}
+.sp img,.sp i{width:52px;height:40px;border-radius:8px;object-fit:cover;background:#dfe7e1;flex:none}
+.sp small{color:var(--mu);display:block;font-size:11px}.sp span{font-size:13px;font-weight:600;line-height:1.3}
+.sp.on{background:var(--g);color:#fff}.sp.on small{color:#cfe6dc}
+.cnt{margin-top:10px;background:#eef5f0;border-radius:12px;padding:12px;font-size:12px}
+.ban{background:var(--g);color:#fff;border-radius:16px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.ban b{font-size:18px}.ban small{display:block;opacity:.85;margin-top:2px}.chip{background:#ffffff26;border-radius:20px;padding:7px 14px;font-size:13px;white-space:nowrap}
+.stage{position:relative;background:#16201b;border-radius:16px;min-height:320px;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y}
+.wrap{position:relative;display:inline-block;line-height:0}.wrap img{max-width:100%;max-height:68vh;display:block;user-select:none;-webkit-user-drag:none}
+.edit .wrap img{cursor:crosshair}
+.pin{position:absolute;border:0;transform:translate(-50%,-50%);padding:2px 8px;border-radius:9px;font:700 12px/1.6 system-ui;white-space:nowrap;cursor:pointer;box-shadow:0 1px 5px #0005;touch-action:none}
+.pin.free{background:#c8f1d6;color:#12532f}.pin.use{background:#ffcdd3;color:#8a1d2b}.pin.sel{background:#ffd98a;color:#5d3b00;outline:2px solid #fff;z-index:2}
+.arr{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;background:#000a;color:#fff;font-size:20px}
+.arr.l{left:10px}.arr.r{right:10px}
+.cap{position:absolute;left:12px;top:12px;background:#000a;color:#fff;border-radius:10px;padding:6px 11px;font-size:12px;max-width:70%}
+.leg{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#fff;border-radius:20px;padding:7px 16px;display:flex;gap:14px;font-size:12px;white-space:nowrap}
+.leg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.empty{color:#cfe0d6;text-align:center;padding:40px 20px;line-height:1.8}.empty b{font-size:17px;color:#fff}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 2px}
+.th{flex:none;width:92px;height:64px;border-radius:10px;overflow:hidden;border:3px solid transparent;position:relative;background:#dfe7e1}
+.th img{width:100%;height:100%;object-fit:cover}.th.on{border-color:var(--g2)}.th em{position:absolute;right:3px;bottom:3px;background:#000b;color:#fff;font-size:10px;border-radius:6px;padding:0 5px;font-style:normal}
+.th.add{border:2px dashed #b7c5bc;color:var(--mu);font-size:12px;font-weight:600}
+.info h3{margin:0 0 6px;font-size:15px}.big{font-size:46px;font-weight:800;margin:6px 0 10px;letter-spacing:-1px}
+.st{display:inline-block;padding:7px 16px;border-radius:20px;font-weight:700;font-size:14px}.st.free{background:#d7f3e0;color:#12532f}.st.use{background:#ffd9de;color:#8a1d2b}
+.row{border-top:1px solid var(--ln);margin-top:14px;padding-top:12px;font-size:13px;color:var(--mu)}.row b{display:block;color:var(--g2);font-size:19px;margin-top:3px}
+.qr{width:100%;margin-top:14px;padding:14px;border-radius:12px;background:var(--g);color:#fff;font-weight:700}
+.ed{margin-top:14px;border-top:2px dashed var(--ln);padding-top:12px;display:grid;gap:8px}
+.ed label{font-size:11px;color:var(--mu);display:grid;gap:3px}.ed input,.ed textarea,.ed select{border:1px solid var(--ln);border-radius:8px;padding:7px 9px;font-size:13px;width:100%}
+.seg{display:flex;gap:6px}.seg button{flex:1;padding:7px;border:1px solid var(--ln);border-radius:8px;font-size:12px;font-weight:600}.seg .on{background:var(--g);color:#fff}
+.bar{margin:0 20px 24px;max-width:1460px;margin-inline:auto;display:grid;grid-template-columns:repeat(3,1fr) 1.2fr;gap:0;background:#eef2ee;border-radius:16px;padding:14px 6px}
+.bar div{padding:0 18px;border-right:1px solid var(--ln);font-size:12px;color:var(--mu)}.bar div:last-child{border:0}.bar b{display:block;color:var(--tx);font-size:15px;margin-top:2px}
+button:focus-visible,input:focus-visible{outline:3px solid #f4b740;outline-offset:2px}.warn{margin:0 0 10px;background:#fff4dc;color:#6b4300;border:1px solid #ecd39a;border-radius:12px;padding:10px 14px;font-size:13px}
+.hint{font-size:11px;color:var(--mu);line-height:1.6;margin-top:8px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#16201b;color:#fff;padding:10px 18px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:9}#toast.on{opacity:1}
+body.drag::after{content:'사진을 놓으면 바로 추가돼요';position:fixed;inset:0;background:#0f4a38d9;color:#fff;display:grid;place-items:center;font-size:24px;font-weight:700;z-index:8}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:12px}.side{order:-1}.side .list{display:flex;gap:8px;overflow-x:auto}.sp{width:auto;flex:none;margin:0}.sp img,.sp i{display:none}.cnt{display:none}.bar{grid-template-columns:1fr 1fr;row-gap:10px}.leg{font-size:11px;gap:8px;padding:6px 10px}.big{font-size:36px}}
+</style></head><body>
+<div id="app"></div><div id="toast"></div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<input type="file" id="backup" accept="application/json,.json" hidden>
+<script type="application/json" id="emb"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const EXT='하루 최대 10회',NOH='확인 필요';
+const DEF=[['열람실 1','오석관 2층','A'],['열람실 2','오석관 2층','B'],['열람실 5','오석관 3층','C'],['학술 카페(학카)','오석관 2층','T'],['소프트웨어 플라자','오석관 3층','S'],['링크링크 라운지','오석관 1층','Z'],['오픈라운지','오석관 · 층 확인 필요','O']];
+const mk=(n,l,pre='X')=>({id:uid(),name:n,loc:l,pre,desc:'',hours:NOH,basic:'2시간',ext:EXT,cap:'',photos:[],seats:{}});
+let S={v:2,spaces:DEF.map(a=>mk(...a))};
+/* 데이터 검사: 형식이 어긋난 저장값·백업은 쓰지 않는다 */
+const ID=/^[\w-]+$/,str=v=>typeof v==='string',obj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const valid=d=>obj(d)&&Array.isArray(d.spaces)&&d.spaces.length>0&&d.spaces.every(s=>obj(s)&&['name','loc','desc','hours','basic','ext','cap'].every(k=>str(s[k]))&&obj(s.seats)&&Object.values(s.seats).every(v=>v==='free'||v==='use')&&Array.isArray(s.photos)&&s.photos.every(p=>obj(p)&&ID.test(p.id)&&str(p.src)&&/^data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+$/.test(p.src)&&str(p.cap)&&Array.isArray(p.pins)&&p.pins.every(x=>obj(x)&&ID.test(x.id)&&str(x.seat)&&Number.isFinite(x.x)&&Number.isFinite(x.y))));
+/* 이전 버전의 기본 공간 이름·규칙을 통합 앱과 맞춘다 (사진과 좌석 표시는 그대로) */
+const padSeat=n=>n.replace(/^([A-Z]+)-(\d)$/,'$1-0$2');
+/* A-1 → A-01. 같은 공간에 A-01이 이미 있으면 서로 다른 좌석일 수 있어 그대로 둔다 */
+function padSeats(d){let kept=0;d.spaces.forEach(s=>{const all=new Set(s.photos.flatMap(p=>p.pins.map(x=>x.seat)));[...all].forEach(o=>{const n=padSeat(o);if(n===o)return;if(all.has(n)){kept++;return}
+ s.photos.forEach(p=>p.pins.forEach(x=>{if(x.seat===o)x.seat=n}));if(s.seats[o]){s.seats[n]=s.seats[o];delete s.seats[o]}})});
+ if(kept)notice=`번호가 겹쳐 바꾸지 않은 좌석이 ${kept}개 있어요. 편집 모드에서 확인해 주세요.`;return d}
+function migrate(d){padSeats(d);if(d.v===2)return d;
+ const OLD={'도서관 제1열람실':['도서관 2층',0],'도서관 제2열람실':['도서관 3층',1],'학가 공동학습실':['학생회관',3],'오픈라운지':['오석관',6],'링크링크 라운지':['오석관 1층',5]};
+ d.spaces=d.spaces.filter(s=>!(s.name==='스터디라운지'&&!s.photos.length));
+ d.spaces.forEach(s=>{const o=OLD[s.name];if(o&&s.loc===o[0]){[s.name,s.loc,s.pre]=DEF[o[1]]}if(s.hours==='무제한')s.hours=NOH;if(s.ext==='1회 (최대 2시간)')s.ext=EXT});
+ DEF.forEach(a=>{if(!d.spaces.some(s=>s.name===a[0]))d.spaces.push(mk(...a))});d.v=2;return d}
+const EMB=$('#emb').textContent.trim(),VIEW=!!EMB;let notice='';if(VIEW){try{const d=JSON.parse(EMB);if(!valid(d))throw 0;S=d}catch(e){notice='공유 파일의 내용이 손상되어 기본 화면을 표시해요.'}}
+let cur={s:0,p:0,seat:null},edit=false,drag=null,sw=null,undo=null,undoLabel='',noSave=false,down=false,pend=false,rev=0;
+const bc=window.BroadcastChannel?new BroadcastChannel('handong-tour'):null;
+const stOf=(sp,id)=>sp.seats[id]||'free',LB={free:'이용 가능',use:'이용 중'};
+const seatsOf=sp=>[...new Set(sp.photos.flatMap(p=>p.pins.map(x=>x.seat)))];
+/* 저장소(IndexedDB) */
+const idb=()=>new Promise((ok,no)=>{const q=indexedDB.open('handong-tour',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>ok(q.result);q.onerror=no});
+const run=async(mode,fn)=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('s',mode),q=fn(t.objectStore('s'));t.oncomplete=()=>ok(q.result);t.onabort=t.onerror=()=>no(t.error)})};
+async function load(){let d;try{d=await run('readonly',o=>o.get('state'))}catch(e){noSave=true;notice='브라우저 저장소를 열 수 없어 이번에는 저장하지 않아요.';return}
+ if(d===undefined)return;
+ if(valid(d)){rev=d.rev||0;S=migrate(d);return}
+ try{await run('readwrite',o=>o.put(d,'state-damaged'));notice='저장된 데이터를 읽지 못해 처음 상태로 열었어요. 원본은 브라우저에 따로 보관했어요.'}catch(e){noSave=true;notice='저장된 데이터를 읽지 못했어요. 원본을 덮어쓰지 않도록 저장을 멈췄어요.'}}
+/* 다른 탭의 최신 저장분을 다시 읽는다 */
+async function pull(){let d;try{d=await run('readonly',o=>o.get('state'))}catch(e){return}
+ if(!d||!valid(d)||(d.rev||0)===rev)return;
+ const id=S.spaces[cur.s]?.id;rev=d.rev||0;S=migrate(d);undo=null;const i=S.spaces.findIndex(s=>s.id===id);cur={s:Math.max(0,i),p:i<0?0:Math.min(cur.p,Math.max(0,S.spaces[i].photos.length-1)),seat:i<0?null:cur.seat};R()}
+async function save(){if(VIEW)return true;if(noSave){toast('저장이 멈춘 상태예요. 백업 저장으로 보관해 주세요.');return false}
+ let conflict=false,before=null;
+ try{await run('readwrite',o=>{const g=o.get('state');g.onsuccess=()=>{if(g.result&&valid(g.result)&&(g.result.rev||0)!==rev){conflict=true;return}before=rev;S.rev=++rev;o.put(S,'state')};return g})}
+ catch(e){if(before!==null)rev=before;toast('저장하지 못했어요. 새로고침하기 전에 백업 저장을 눌러주세요.');return false}
+ if(conflict){await pull();toast('다른 탭에서 바뀐 내용을 먼저 불러왔어요. 방금 한 수정은 다시 해 주세요.');return false}
+ bc?.postMessage('saved');return true}
+if(bc&&!VIEW)bc.onmessage=()=>pull();
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
+/* 사진 처리: 긴 변 1600px로 줄여 저장 */
+const shrink=f=>new Promise(r=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);r(c.toDataURL('image/jpeg',.82))};i.onerror=()=>r(null);i.src=u});
+async function addPhotos(files){const target=S.spaces[cur.s].id,added=[];files=[...files].filter(f=>f.type.startsWith('image/'));if(!files.length){toast('사진 파일만 추가할 수 있어요');return}edit=true;undo=null;let n=0,ok=0;
+ for(const f of files){toast(`사진 처리 중… ${++n}/${files.length}`);const src=await shrink(f);if(!src)continue;added.push({id:uid(),src,cap:'',pins:[]});ok++}
+ const sp=S.spaces.find(s=>s.id===target);if(!sp){toast('사진을 넣을 공간이 없어졌어요. 다시 골라 주세요.');return}
+ if(ok){sp.photos.push(...added);if(sp===S.spaces[cur.s])cur.p=sp.photos.length-1;R()}
+ const bad=files.length-ok,failed=bad?` (${bad}장은 읽지 못했어요)`:'';
+ if(!ok){toast('사진을 읽지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.');return}
+ if(await save())toast(`사진 ${ok}장을 추가했어요${failed}`)}
+/* 화면 */
+const KEYS=['a','i','f','k','pid'];
+const later=()=>{if(down)pend=true;else setTimeout(R,0)};
+function R(){pend=false;const el=document.activeElement,key=el&&$('#app').contains(el)?KEYS.filter(k=>el.dataset[k]!==undefined).map(k=>`[data-${k}="${el.dataset[k]}"]`).join(''):'';
+ draw();if(key)$('#app '+key)?.focus({preventScroll:true})}
+function draw(){const sp=S.spaces[cur.s],ph=sp.photos[cur.p],all=S.spaces.reduce((a,s)=>a+seatsOf(s).length,0);
+ const seat=cur.seat&&seatsOf(sp).includes(cur.seat)?cur.seat:null;
+ $('#app').innerHTML=`<header><div class="logo"><b>한동자리</b><small>더 나은 배움을 위한 공간 · 공간 둘러보기</small></div>
+ <div class="tools">${VIEW?'':`${undo?`<button class="btn" data-a="undo">↶ ${undoLabel}</button>`:''}<label class="sw"><input type="checkbox" data-a="edit" ${edit?'checked':''}> 편집 모드</label><button class="btn" data-a="pick">＋ 사진 추가</button><button class="btn" data-a="backup">백업 저장</button><button class="btn" data-a="restore">백업 가져오기</button><button class="btn p" data-a="export">공유용 HTML 저장</button>`}</div></header>
+ ${notice?`<p class="warn" role="alert" style="margin:12px 20px 0">${esc(notice)}</p>`:''}
+ <main class="${edit?'edit':''}"><aside class="side card"><h3>학습공간 선택</h3><div class="list">${S.spaces.map((s,i)=>`<button class="sp ${i==cur.s?'on':''}" data-a="space" data-i="${i}">${s.photos[0]?`<img src="${s.photos[0].src}" alt="">`:'<i></i>'}<span>${esc(s.name)}<small>${esc(s.loc)} · 사진 ${s.photos.length}장</small></span></button>`).join('')}</div>
+ ${edit?'<button class="btn" style="width:100%;margin-top:6px" data-a="addspace">＋ 공간 추가</button>':''}
+ <div class="cnt"><b>${S.spaces.length}개 공간</b><br>총 ${all}개 좌석 표시 중</div></aside>
+ <section><div class="ban"><div><b>${esc(sp.name)}</b><small>${esc(sp.desc||'사진을 넘겨보며 공간을 미리 확인해보세요.')}</small></div><span class="chip">${esc(sp.loc)}</span></div>
+ <div class="stage" id="stage">${ph?`<div class="wrap" id="wrap"><img id="img" src="${ph.src}" alt="${esc(sp.name)} 사진 ${cur.p+1}${ph.cap?': '+esc(ph.cap):''}" draggable="false">${ph.pins.map(p=>`<button type="button" aria-label="좌석 ${esc(p.seat)}, ${LB[stOf(sp,p.seat)]}" class="pin ${p.seat==seat?'sel':stOf(sp,p.seat)}" data-pid="${p.id}" data-seat="${esc(p.seat)}" style="left:${p.x}%;top:${p.y}%">${esc(p.seat)}</button>`).join('')}</div>
+ ${sp.photos.length>1?'<button class="arr l" data-a="prev" aria-label="이전 사진">‹</button><button class="arr r" data-a="next" aria-label="다음 사진">›</button>':''}
+ <div class="cap">${cur.p+1} / ${sp.photos.length}${ph.cap?' · '+esc(ph.cap):''}</div>
+ <div class="leg"><span><i style="background:#4cc57b"></i>이용 가능</span><span><i style="background:#f4a0ab"></i>이용 중</span><span><i style="background:#f4b740"></i>선택됨</span></div>`
+ :`<div class="empty"><b>아직 사진이 없어요</b><br>${VIEW?'':'사진 파일을 이 화면에 끌어다 놓거나<br>위의 ＋ 사진 추가를 눌러주세요.<br>여러 장을 한 번에 넣어도 돼요.<br>얼굴이나 학번이 보이는 사진은 넣지 마세요.'}</div>`}</div>
+ ${sp.photos.length||edit?`<div class="strip">${sp.photos.map((p,i)=>`<button class="th ${i==cur.p?'on':''}" data-a="angle" data-i="${i}"><img src="${p.src}" alt="${i+1}번 사진"><em>${i+1}</em></button>`).join('')}${edit?'<button class="th add" data-a="pick">＋ 사진</button>':''}</div>`:''}
+ ${edit&&ph?'<button class="btn" data-a="addpin" style="margin-top:8px">＋ 좌석 표시 추가(가운데)</button><p class="hint">사진을 클릭하면 그 위치에 좌석 번호가 생겨요. 번호에 초점을 두고 방향키로도 옮길 수 있어요. 얼굴·학번이 보이는 사진은 쓰지 마세요. 번호를 끌어 옮기고, 오른쪽에서 번호·상태를 바꾸세요. 같은 좌석이 다른 각도에도 보이면 같은 번호를 쓰면 상태가 함께 바뀌어요.</p>':''}</section>
+ <aside class="card info">${info(sp,ph,seat)}</aside></main>
+ <div class="bar"><div>기본 이용 시간<b>${esc(sp.basic)}</b></div><div>연장 가능 횟수<b>${esc(sp.ext)}</b></div><div>최대 수용 인원<b>${esc(sp.cap?sp.cap+'명':'-')}</b></div><div>⚠ 좌석 표시와 상태는 편집자가 입력한 예시이며 실제 이용 현황이 아니에요. 데이터는 이 브라우저에만 저장돼요.</div></div>`}
+function info(sp,ph,seat){let h=`<h3>좌석 정보</h3>`;
+ h+=seat?`<div class="big">${esc(seat)}</div><span class="st ${stOf(sp,seat)}">● ${LB[stOf(sp,seat)]}</span>`:`<p class="hint" style="font-size:13px">사진 속 좌석 번호를 눌러보세요.</p>`;
+ h+=`<div class="row">이용 가능 시간<b>${esc(sp.hours)}</b></div>${seat?'<button class="qr" data-a="qr">QR 인증하기</button>':''}`;
+ if(edit){h+=`<div class="ed">${seat?`<label>좌석 번호<input data-f="seatid" value="${esc(seat)}"></label><div class="seg">${['free','use'].map(k=>`<button class="${stOf(sp,seat)==k?'on':''}" data-a="setst" data-k="${k}">${LB[k]}</button>`).join('')}</div><button class="btn d" data-a="delpin">이 사진에서 좌석 표시 삭제</button><hr style="width:100%;border:0;border-top:1px solid var(--ln)">`:''}
+ ${ph?`<label>이 사진 설명 (예: 입구에서 본 모습)<input data-f="pcap" value="${esc(ph.cap)}"></label><div class="seg"><button data-a="mvl">← 앞으로</button><button data-a="mvr">뒤로 →</button></div><button class="btn d" data-a="delphoto">이 사진 삭제</button>`:''}
+ <label>공간 이름<input data-f="name" value="${esc(sp.name)}"></label><label>위치<input data-f="loc" value="${esc(sp.loc)}"></label><label>한 줄 소개<input data-f="desc" value="${esc(sp.desc)}"></label>
+ <label>이용 가능 시간<input data-f="hours" value="${esc(sp.hours)}"></label><label>기본 이용 시간<input data-f="basic" value="${esc(sp.basic)}"></label><label>연장 가능 횟수<input data-f="ext" value="${esc(sp.ext)}"></label><label>최대 수용 인원(숫자)<input data-f="cap" value="${esc(sp.cap)}"></label>
+ <button class="btn d" data-a="delspace">이 공간 삭제</button></div>`}return h}
+/* 이벤트 */
+function addPin(x,y){const sp=S.spaces[cur.s],ph=sp.photos[cur.p],ids=new Set(seatsOf(sp));let n=1,id;do{id=`${sp.pre||'X'}-${String(n++).padStart(2,'0')}`}while(ids.has(id));
+ ph.pins.push({id:uid(),seat:id,x,y});cur.seat=id;undo=null;save();R()}
+const keep=(label='삭제 되돌리기')=>{undo=JSON.stringify(S);undoLabel=label};
+const dl=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()};
+const go=d=>{const n=S.spaces[cur.s].photos.length;if(n){cur.p=(cur.p+d+n)%n;R()}};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]'),sp=S.spaces[cur.s],ph=sp.photos[cur.p];
+ if(!t){const pin=e.target.closest('.pin');if(pin&&(!edit||e.detail===0)){cur.seat=pin.dataset.seat;R()}
+  else if(!pin&&edit&&e.target.id==='img'){const r=e.target.getBoundingClientRect();addPin(+((e.clientX-r.left)/r.width*100).toFixed(2),+((e.clientY-r.top)/r.height*100).toFixed(2))}return}
+ const a=t.dataset.a,i=+t.dataset.i;
+ if(a=='space'){cur={s:i,p:0,seat:null}}else if(a=='angle')cur.p=i;else if(a=='prev')return go(-1);else if(a=='next')return go(1);
+ else if(a=='pick')return $('#file').click();else if(a=='qr')return toast('시연용 화면이에요. 실제 QR 인증은 본 앱에서 진행돼요.');
+ else if(a=='export')return exportHtml();
+ else if(a=='backup')return dl('한동자리_둘러보기_백업.json',JSON.stringify({app:'handong-tour',data:S}),'application/json');
+ else if(a=='restore')return $('#backup').click();
+ else if(a=='addpin')return addPin(50,50);
+ else if(a=='undo'){S=JSON.parse(undo);undo=null;cur={s:Math.min(cur.s,S.spaces.length-1),p:0,seat:null};save();return R()}
+ else if(a=='addspace'){S.spaces.push(mk('새 공간',''));undo=null;cur={s:S.spaces.length-1,p:0,seat:null}}
+ else if(a=='setst'){sp.seats[cur.seat]=t.dataset.k;undo=null}
+ else if(a=='delpin'){if(!ph.pins.some(p=>p.seat==cur.seat))return toast('이 사진에는 그 좌석 표시가 없어요');if(!confirm(`${cur.seat} 좌석 표시를 삭제할까요?`))return;keep();ph.pins=ph.pins.filter(p=>p.seat!=cur.seat);if(!seatsOf(sp).includes(cur.seat))delete sp.seats[cur.seat];cur.seat=null}
+ else if(a=='delphoto'){if(!confirm('이 사진을 삭제할까요?'))return;keep();sp.photos.splice(cur.p,1);cur.p=Math.max(0,cur.p-1)}
+ else if(a=='mvl'||a=='mvr'){const j=cur.p+(a=='mvl'?-1:1);if(j<0||j>=sp.photos.length)return;undo=null;[sp.photos[cur.p],sp.photos[j]]=[sp.photos[j],sp.photos[cur.p]];cur.p=j}
+ else if(a=='delspace'){if(S.spaces.length<2||!confirm('이 공간과 사진을 모두 삭제할까요?'))return;keep();S.spaces.splice(cur.s,1);cur={s:0,p:0,seat:null}}
+ else return;save();R()});
+document.addEventListener('change',e=>{const t=e.target,sp=S.spaces[cur.s],ph=sp.photos[cur.p];
+ if(t.dataset.a=='edit'){edit=t.checked;return R()}if(t.id=='file'){addPhotos(t.files);t.value='';return}
+ if(t.id=='backup'){restore(t.files[0]);t.value='';return}
+ const f=t.dataset.f;if(!f)return;const v=t.value.trim();
+ const reject=m=>{toast(m);t.value=t.defaultValue;later()};
+ if(f=='pcap')ph.cap=v;
+ else if(f=='seatid'){const o=cur.seat,n=padSeat(v.toUpperCase());if(!n)return reject('좌석 번호를 비울 수 없어요');if(n==o)return;
+  if(sp.photos.some(p=>p.pins.some(x=>x.seat==o)&&p.pins.some(x=>x.seat==n)))return reject(`${n}은 이 사진에 이미 있는 번호예요`);
+  const merged=seatsOf(sp).includes(n);sp.photos.forEach(p=>p.pins.forEach(x=>{if(x.seat==o)x.seat=n}));if(sp.seats[o]&&!sp.seats[n])sp.seats[n]=sp.seats[o];delete sp.seats[o];cur.seat=n;if(merged)toast(`다른 각도의 ${n}과 같은 좌석으로 연결했어요`)}
+ else{if(f=='name'&&!v)return reject('공간 이름을 비울 수 없어요');if(f=='cap'&&v&&!/^[1-9]\d{0,3}$/.test(v))return reject('최대 수용 인원은 1~9999 사이의 숫자로 입력해 주세요');sp[f]=v}
+ undo=null;save();later()});
+async function restore(file){if(!file)return;let d=null;try{const j=JSON.parse(await file.text());if(j.app==='handong-tour'&&valid(j.data))d=j.data}catch(e){}
+ if(!d)return toast('둘러보기 백업 파일이 아니거나 손상됐어요. 기존 데이터는 그대로예요.');
+ if(!confirm('현재 공간과 사진을 백업 내용으로 바꿀까요?'))return;
+ keep('가져오기 되돌리기');S=migrate(d);cur={s:0,p:0,seat:null};R();if(await save())toast('백업을 복원했어요')}
+addEventListener('pointerdown',()=>down=true,true);
+addEventListener('pointerup',()=>{down=false;if(pend)setTimeout(()=>{if(pend)R()},0)},true);
+addEventListener('pointercancel',()=>{down=false;if(pend)R()},true);
+/* 좌석 번호 드래그 · 스와이프 */
+document.addEventListener('pointerdown',e=>{const p=e.target.closest('.pin');if(p&&edit){drag={el:p,id:p.dataset.pid,moved:false};p.setPointerCapture(e.pointerId);e.preventDefault()}else if(!edit&&e.target.closest('#stage')&&!p)sw=e.clientX});
+document.addEventListener('pointermove',e=>{if(!drag)return;const r=$('#img').getBoundingClientRect(),x=Math.min(100,Math.max(0,(e.clientX-r.left)/r.width*100)),y=Math.min(100,Math.max(0,(e.clientY-r.top)/r.height*100));
+ drag.moved=true;drag.el.style.left=x+'%';drag.el.style.top=y+'%';drag.x=x;drag.y=y});
+document.addEventListener('pointerup',e=>{if(drag){const p=S.spaces[cur.s].photos[cur.p].pins.find(q=>q.id==drag.id);if(drag.moved&&p){p.x=+drag.x.toFixed(2);p.y=+drag.y.toFixed(2);undo=null;save()}else if(p)cur.seat=p.seat;drag=null;R()}
+ else if(sw!=null){const d=e.clientX-sw;sw=null;if(Math.abs(d)>60)go(d<0?1:-1)}});
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;
+ const pin=e.target.closest?.('.pin'),mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+ if(pin&&edit&&mv){e.preventDefault();const p=S.spaces[cur.s].photos[cur.p].pins.find(q=>q.id==pin.dataset.pid);p.x=Math.min(100,Math.max(0,p.x+mv[0]));p.y=Math.min(100,Math.max(0,p.y+mv[1]));undo=null;save();return R()}if(e.key=='ArrowLeft')go(-1);if(e.key=='ArrowRight')go(1)});
+/* 사진 끌어다 놓기 */
+addEventListener('dragover',e=>{if(VIEW)return;e.preventDefault();document.body.classList.add('drag')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
+addEventListener('drop',e=>{if(VIEW)return;e.preventDefault();document.body.classList.remove('drag');addPhotos(e.dataTransfer.files)});
+/* 공유용 HTML 내보내기: 사진·좌석이 들어간 보기 전용 파일 */
+function exportHtml(){const c=document.documentElement.cloneNode(true);c.querySelector('#app').innerHTML='';c.querySelector('body').className='';c.querySelector('#toast').className='';c.querySelector('#emb').textContent=JSON.stringify(S).replace(/</g,'\\u003c');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!doctype html>\n'+c.outerHTML],{type:'text/html'}));a.download='한동자리_공간둘러보기_공유용.html';a.click();toast('보기 전용 파일을 저장했어요')}
+(async()=>{if(!VIEW)await load();R()})();
+</script></body></html>
