@@ -31,7 +31,7 @@
 한동자리 파일과 설명은 [01-handong-jari/README.md](./01-handong-jari/README.md)에 있습니다.
 
 - 라이브 사이트: https://handong-jari.vercel.app
-- 저장소 최상위의 `한동자리 공간둘러보기 v3.html`, `한동자리 통합 시연용 v12.html`도 한동자리 파일이며, 아직 `01-handong-jari/` 폴더로 옮기지 않았습니다.
+
 
 ---
 
