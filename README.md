@@ -9,9 +9,9 @@
 | 한동자리 | https://handong-jari.vercel.app |
 | 뽁·뾱 알림 | https://bbok-alarm.vercel.app |
 | 커리큘럼 루틴 | https://curriculum-routine.vercel.app |
-| 기타·모바일 | https://misc-mobile-weeai.vercel.app |
+| 기타·모바일 | 배포 종료 (폴더 파일은 `04-misc-mobile-weeai/`에 보관) |
 
-> 각 사이트는 해당 폴더의 `index.html`(최신본)만 배포합니다. 전체 버전 이력은 이 저장소에서 확인하세요.
+> 한동자리·커리큘럼 루틴 사이트는 해당 폴더의 HTML·PDF·PNG 파일을 함께 배포하며, 각 사이트의 `files.html`에서 전체 파일 목록을 볼 수 있습니다. 뽁·뾱 알림 사이트는 `bbok-alarm` 저장소의 `web/`을 배포합니다.
 
 ## 폴더 구조
 
@@ -99,7 +99,7 @@
 
 ## 연관 저장소
 
-- **`s22600080/website-docs`** (비공개) — 문서·시안 아카이브, 카테고리별 정리 (`한동자리/`, `뽁-뾱알림/`, `커리큘럼루틴/`, `기타-WeeAI/` + 각 `archive/`)
+- **`s22600080/website-docs`** (비공개) — 문서·시안 아카이브, 카테고리별 정리 (`한동자리/`, `뽁-뾱알림/`, `커리큘럼루틴/`, `기타-WeeAI/`)
 - **`s22600080/bbok-alarm`** (공개) — 뾱알림 Android/웹 실제 프로젝트
 
 ---
