@@ -25,10 +25,10 @@
 | `한동자리_공간둘러보기_공유용.html` | 공간 둘러보기 (공유용) |
 | `한동자리 통합 설계 정리본.pdf` | 통합 설계 문서 |
 | `한동대학교_GLS_스터디공간_상세자료.pdf` | GLS 스터디공간 상세 자료 |
-| `한동 자리.zip` | 한동자리 웹사이트 압축 패키지 |
-| `handong-jari-vercel.zip` | Vercel 배포용 패키지 |
 
-`.gitignore`, `.vercelignore`는 배포 설정 파일입니다. `.vercelignore`는 zip 파일과 `.gitignore`를 배포에서 제외합니다.
+`.gitignore`, `.vercelignore`는 배포 설정 파일입니다. `.vercelignore`는 zip 파일과 `.gitignore`를 배포에서 제외합니다. 압축 파일(zip)은 저장소에 올리지 않습니다. 예전에 올렸던 3개는 제거했고 git 이력에서 복원할 수 있습니다.
+
+> 최신본은 `index.html`(사이트 루트)과 `한동자리 통합 시연용 v12.html`입니다. `_v2`~`_v10`, `_최종 (1)`, `_최종 (2)` 등은 배포된 주소가 남아 있어 그대로 두었습니다. 더 이상 쓰지 않는다면 `files.html`의 링크와 함께 지워도 됩니다.
 
 ## 현재 상태
 
