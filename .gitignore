@@ -1,0 +1,5 @@
+# 압축 파일·편집기/OS 파일은 올리지 않는다 (zip 안에 .git이 들어간 적이 있음)
+*.zip
+.DS_Store
+Thumbs.db
+.vercel
