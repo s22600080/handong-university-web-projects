@@ -5,7 +5,7 @@
 - 라이브 사이트: https://handong-jari.vercel.app
 - 전체 파일 목록: https://handong-jari.vercel.app/files.html
 
-사이트 루트(`index.html`)가 최신 화면이고, 이 폴더의 HTML·PDF·PNG는 같은 사이트에서 직접 열 수 있습니다.
+사이트 루트(`index.html`)가 최신 화면이고, 이 폴더의 HTML·PDF는 같은 사이트에서 직접 열 수 있습니다.
 
 ## 파일
 
@@ -18,6 +18,7 @@
 | `한동자리_통합_최종_좌석배치.html` | 좌석 배치 전용 |
 | `한동자리 공간둘러보기 v3.html` | 공간 둘러보기 (v3) |
 | `한동자리 통합 시연용 v12.html` | 시연용 최신 (v12) |
+| `최종(찐) 한동자리_공간둘러보기.html` | 공간 둘러보기 (최종 찐본) |
 | `한동자리_통합_최종_시연용.html` | 시연용 |
 | `한동자리_통합_최종_시연용_v2.html` ~ `_v10.html` | 시연용 버전별 파일 (v2, v4~v10; v3 없음) |
 | `한동자리_공간둘러보기.html` | 공간 둘러보기 |
@@ -27,4 +28,4 @@
 | `한동 자리.zip` | 한동자리 웹사이트 압축 패키지 |
 | `handong-jari-vercel.zip` | Vercel 배포용 패키지 |
 
-`.gitignore`, `.vercelignore`는 배포 설정 파일입니다. `.vercelignore`는 zip 파일만 제외합니다.
+`.gitignore`, `.vercelignore`는 배포 설정 파일입니다. `.vercelignore`는 zip 파일과 `.gitignore`를 배포에서 제외합니다.
